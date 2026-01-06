@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Script to play Azul game with agents."""
+
+import argparse
+import sys
+from pathlib import Path
+
+# Add parent directory to path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from azul.game.state import GameState
+from azul.game.constants import GamePhase
+from azul.agents.random_agent import RandomAgent
+
+
+def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
+    """
+    Play a game of Azul.
+
+    Args:
+        num_players: Number of players
+        seed: Random seed for reproducibility
+        verbose: Print game progress
+
+    Returns:
+        Tuple of (winners, final_scores)
+    """
+    # Create game state
+    state = GameState(num_players, seed=seed)
+
+    # Create agents
+    agents = [RandomAgent(i, seed=seed + i if seed else None) for i in range(num_players)]
+
+    if verbose:
+        print(f"Starting Azul game with {num_players} players")
+        print("=" * 60)
+
+    turn_count = 0
+
+    # Game loop
+    while state.phase != GamePhase.GAME_OVER:
+        if state.phase == GamePhase.FACTORY_OFFER:
+            # Get legal actions
+            legal_actions = state.get_legal_actions()
+
+            if not legal_actions:
+                print(f"ERROR: No legal actions for player {state.current_player}")
+                break
+
+            # Agent selects action
+            agent = agents[state.current_player]
+            action = agent.select_action(state, legal_actions)
+
+            if verbose:
+                print(f"\nTurn {turn_count + 1}: Player {state.current_player}")
+                print(f"  Action: {action}")
+
+            # Apply action
+            state.apply_action(action)
+            turn_count += 1
+
+            if verbose and turn_count % 10 == 0:
+                print(f"\n--- After {turn_count} turns ---")
+                for i, board in enumerate(state.player_boards):
+                    print(f"Player {i} score: {board.score}")
+
+    # Game over
+    winners = state.get_winners()
+    final_scores = [board.score for board in state.player_boards]
+
+    if verbose:
+        print("\n" + "=" * 60)
+        print("GAME OVER!")
+        print(f"Total turns: {turn_count}")
+        print(f"Total rounds: {state.round_number}")
+        print("\nFinal Scores:")
+        for i, score in enumerate(final_scores):
+            winner_mark = " 🏆" if i in winners else ""
+            print(f"  Player {i}: {score}{winner_mark}")
+
+        if len(winners) == 1:
+            print(f"\nWinner: Player {winners[0]}!")
+        else:
+            print(f"\nTie between players: {winners}")
+
+        print("\nFinal Board States:")
+        for i, board in enumerate(state.player_boards):
+            print(f"\nPlayer {i}:")
+            print(board)
+
+    return winners, final_scores
+
+
+def main():
+    """Main entry point."""
+    parser = argparse.ArgumentParser(description="Play Azul game")
+    parser.add_argument(
+        "--players",
+        type=int,
+        default=2,
+        choices=[2, 3, 4],
+        help="Number of players (default: 2)"
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Random seed for reproducibility"
+    )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Reduce output verbosity"
+    )
+    parser.add_argument(
+        "--games",
+        type=int,
+        default=1,
+        help="Number of games to play"
+    )
+
+    args = parser.parse_args()
+
+    if args.games == 1:
+        play_game(args.players, args.seed, not args.quiet)
+    else:
+        # Play multiple games and collect statistics
+        print(f"Playing {args.games} games with {args.players} players...")
+        wins = [0] * args.players
+        total_scores = [0] * args.players
+
+        for game_num in range(args.games):
+            seed = args.seed + game_num if args.seed else None
+            winners, scores = play_game(args.players, seed, verbose=False)
+
+            for winner in winners:
+                wins[winner] += 1 / len(winners)  # Split win credit for ties
+
+            for i, score in enumerate(scores):
+                total_scores[i] += score
+
+        print("\n" + "=" * 60)
+        print(f"Statistics over {args.games} games:")
+        print(f"{'Player':<10} {'Wins':<10} {'Win Rate':<12} {'Avg Score':<12}")
+        print("-" * 60)
+        for i in range(args.players):
+            win_rate = wins[i] / args.games * 100
+            avg_score = total_scores[i] / args.games
+            print(f"Player {i:<3} {wins[i]:<10.1f} {win_rate:<11.1f}% {avg_score:<11.1f}")
+
+
+if __name__ == "__main__":
+    main()
