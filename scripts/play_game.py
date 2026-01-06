@@ -70,8 +70,18 @@ def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
             action = agent.select_action(state, legal_actions)
 
             if verbose:
+                # Count tiles being taken
+                if action.source_type == "factory":
+                    tile_count = state.factories[action.source_id].count(action.tile_color)
+                else:  # center
+                    tile_count = state.center.count(action.tile_color)
+
+                # Format action with tile count
+                source = f"factory {action.source_id}" if action.source_type == "factory" else "center"
+                target = f"line {action.target_pattern_line}" if action.target_pattern_line >= 0 else "floor"
+
                 print(f"\nTurn {turn_count + 1}: Player {state.current_player}")
-                print(f"  Action: {action}")
+                print(f"  Action: Take {action.tile_color}({tile_count}) from {source} to {target}")
 
             # Apply action
             state.apply_action(action)
