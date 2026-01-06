@@ -36,10 +36,22 @@ def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
         print("=" * 60)
 
     turn_count = 0
+    previous_round = 0
 
     # Game loop
     while state.phase != GamePhase.GAME_OVER:
         if state.phase == GamePhase.FACTORY_OFFER:
+            # Check if factories were refilled (new round started)
+            if verbose and state.round_number != previous_round:
+                print(f"\n{'='*60}")
+                print(f"ROUND {state.round_number} - Factories Refilled:")
+                print(f"{'='*60}")
+                for factory_idx, factory in enumerate(state.factories):
+                    tile_names = [str(tile) for tile in factory]
+                    print(f"  Factory {factory_idx}: {tile_names}")
+                print()
+                previous_round = state.round_number
+
             # Get legal actions
             legal_actions = state.get_legal_actions()
 
