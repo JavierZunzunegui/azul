@@ -43,6 +43,12 @@ def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
         if state.phase == GamePhase.FACTORY_OFFER:
             # Check if factories were refilled (new round started)
             if verbose and state.round_number != previous_round:
+                # Print scores before showing new factories
+                if previous_round > 0:  # Don't print before first round
+                    print(f"\n--- After {turn_count} turns ---")
+                    for i, board in enumerate(state.player_boards):
+                        print(f"Player {i} score: {board.score}")
+
                 print(f"\n{'='*60}")
                 print(f"ROUND {state.round_number} - Factories Refilled:")
                 print(f"{'='*60}")
@@ -70,11 +76,6 @@ def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
             # Apply action
             state.apply_action(action)
             turn_count += 1
-
-            if verbose and turn_count % 10 == 0:
-                print(f"\n--- After {turn_count} turns ---")
-                for i, board in enumerate(state.player_boards):
-                    print(f"Player {i} score: {board.score}")
 
     # Game over
     winners = state.get_winners()
