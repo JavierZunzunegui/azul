@@ -1,7 +1,7 @@
 """Random agent for Azul."""
 
 import random
-from typing import List
+from typing import List, Optional
 
 from azul.game.state import GameState
 from azul.game.action import Action
@@ -11,7 +11,7 @@ from azul.agents.base_agent import BaseAgent
 class RandomAgent(BaseAgent):
     """Agent that selects actions uniformly at random."""
 
-    def __init__(self, player_id: int, seed: int = None):
+    def __init__(self, player_id: int, seed: Optional[int] = None):
         """
         Initialize random agent.
 

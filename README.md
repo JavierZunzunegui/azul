@@ -113,6 +113,9 @@ pip install -e ".[dev]"
 # Run tests (once implemented)
 pytest
 
+# Run type checker
+mypy azul/
+
 # Run with different player counts
 python scripts/play_game.py --players 3
 python scripts/play_game.py --players 4

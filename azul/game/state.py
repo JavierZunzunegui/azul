@@ -20,7 +20,7 @@ class GameState:
     def __init__(
         self,
         num_players: int,
-        seed: int = None,
+        seed: Optional[int] = None,
         use_gray_variant: bool = False
     ):
         """

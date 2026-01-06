@@ -68,7 +68,9 @@ class PlayerBoard:
             return not self.wall[row, col]  # Can place if not already on wall
         else:
             # Line has tiles - must match color
-            existing_color, _ = self.pattern_lines[line_idx]
+            pattern_line = self.pattern_lines[line_idx]
+            assert pattern_line is not None
+            existing_color, _ = pattern_line
             return existing_color == color
 
     def place_in_pattern_line(self, tiles: List[TileColor], line_idx: int) -> List[TileColor]:
@@ -91,7 +93,9 @@ class PlayerBoard:
         # Get current count in line
         current_count = 0
         if self.pattern_lines[line_idx] is not None:
-            _, current_count = self.pattern_lines[line_idx]
+            pattern_line = self.pattern_lines[line_idx]
+            assert pattern_line is not None
+            _, current_count = pattern_line
 
         # Calculate how many fit
         line_size = PATTERN_LINE_SIZES[line_idx]
@@ -111,7 +115,9 @@ class PlayerBoard:
         """Check if pattern line is complete."""
         if self.pattern_lines[line_idx] is None:
             return False
-        _, count = self.pattern_lines[line_idx]
+        pattern_line = self.pattern_lines[line_idx]
+        assert pattern_line is not None
+        _, count = pattern_line
         return count == PATTERN_LINE_SIZES[line_idx]
 
     def get_wall_position_for_color(self, line_idx: int, color: TileColor) -> Optional[Tuple[int, int]]:
@@ -160,7 +166,9 @@ class PlayerBoard:
         if not self.is_pattern_line_complete(line_idx):
             raise ValueError(f"Pattern line {line_idx} is not complete")
 
-        color, _ = self.pattern_lines[line_idx]
+        pattern_line = self.pattern_lines[line_idx]
+        assert pattern_line is not None
+        color, _ = pattern_line
         wall_pos = self.get_wall_position_for_color(line_idx, color)
 
         if wall_pos is None:
@@ -260,7 +268,9 @@ class PlayerBoard:
         if self.pattern_lines[line_idx] is None:
             return []
 
-        color, count = self.pattern_lines[line_idx]
+        pattern_line = self.pattern_lines[line_idx]
+        assert pattern_line is not None
+        color, count = pattern_line
         self.pattern_lines[line_idx] = None
 
         # If line was complete, one tile went to wall, so return count-1
@@ -300,7 +310,7 @@ class PlayerBoard:
             (tiles_to_discard, has_starting_player_marker) tuple
         """
         has_marker = TileColor.STARTING_PLAYER in self.floor_line
-        tiles = [t for t in self.floor_line if t != TileColor.STARTING_PLAYER]
+        tiles: List[TileColor] = [t for t in self.floor_line if t != TileColor.STARTING_PLAYER]
         self.floor_line = []
         return tiles, has_marker
 
