@@ -240,10 +240,7 @@ class GameState:
                     # Clear pattern line (one tile went to wall, rest to discard)
                     discarded = board.clear_pattern_line(line_idx, was_complete=True)
                     self.discard.extend(discarded)
-                else:
-                    # Incomplete lines: discard all tiles
-                    discarded = board.clear_pattern_line(line_idx, was_complete=False)
-                    self.discard.extend(discarded)
+                # Incomplete lines remain for next round - no action needed
 
             # Apply floor penalties
             penalty = board.calculate_floor_penalty()
