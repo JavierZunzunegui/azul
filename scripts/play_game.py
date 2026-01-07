@@ -11,9 +11,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from azul.game.state import GameState
 from azul.game.constants import GamePhase
 from azul.agents.random_agent import RandomAgent
+from azul.agents.human_agent import HumanAgent
 
 
-def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
+def play_game(num_players: int = 2, seed: int = None, verbose: bool = True, human_player: int = None):
     """
     Play a game of Azul.
 
@@ -21,6 +22,7 @@ def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
         num_players: Number of players
         seed: Random seed for reproducibility
         verbose: Print game progress
+        human_player: Player ID for human player (0-based), None for all AI
 
     Returns:
         Tuple of (winners, final_scores)
@@ -29,7 +31,12 @@ def play_game(num_players: int = 2, seed: int = None, verbose: bool = True):
     state = GameState(num_players, seed=seed)
 
     # Create agents
-    agents = [RandomAgent(i, seed=seed + i if seed else None) for i in range(num_players)]
+    agents = []
+    for i in range(num_players):
+        if human_player is not None and i == human_player:
+            agents.append(HumanAgent(i))
+        else:
+            agents.append(RandomAgent(i, seed=seed + i if seed else None))
 
     if verbose:
         print(f"Starting Azul game with {num_players} players")
@@ -141,11 +148,22 @@ def main():
         default=1,
         help="Number of games to play"
     )
+    parser.add_argument(
+        "--human",
+        type=int,
+        default=None,
+        metavar="PLAYER_ID",
+        help="Player ID for human player (0-based), other players will be AI"
+    )
 
     args = parser.parse_args()
 
+    # Validate human player ID
+    if args.human is not None and (args.human < 0 or args.human >= args.players):
+        parser.error(f"--human must be between 0 and {args.players - 1}")
+
     if args.games == 1:
-        play_game(args.players, args.seed, not args.quiet)
+        play_game(args.players, args.seed, not args.quiet, args.human)
     else:
         # Play multiple games and collect statistics
         print(f"Playing {args.games} games with {args.players} players...")
@@ -154,7 +172,7 @@ def main():
 
         for game_num in range(args.games):
             seed = args.seed + game_num if args.seed else None
-            winners, scores = play_game(args.players, seed, verbose=False)
+            winners, scores = play_game(args.players, seed, verbose=False, human_player=args.human)
 
             for winner in winners:
                 wins[winner] += 1 / len(winners)  # Split win credit for ties
