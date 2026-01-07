@@ -36,6 +36,9 @@ python scripts/play_game.py
 # Play with options
 python scripts/play_game.py --players 2 --seed 42
 
+# Play as a human player (player 0)
+python scripts/play_game.py --human 0
+
 # Play multiple games for statistics
 python scripts/play_game.py --games 100 --quiet
 ```
