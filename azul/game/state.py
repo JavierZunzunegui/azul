@@ -59,6 +59,7 @@ class GameState:
         self.round_number += 1
         self.phase = GamePhase.FACTORY_OFFER
         self.starting_player_available = True
+        self.center = [TileColor.STARTING_PLAYER]
         self.current_player = self.starting_player_next_round
 
         # Fill factories
@@ -196,11 +197,14 @@ class GameState:
         """
         taken = [t for t in self.center if t == color]
 
+        # Check if marker is present BEFORE modifying center
+        take_marker = self.starting_player_available and TileColor.STARTING_PLAYER in self.center
+
         # Remove taken tiles from center
         self.center = [t for t in self.center if t != color]
 
-        # If starting player marker is in center, take it
-        if self.starting_player_available and TileColor.STARTING_PLAYER in self.center:
+        # If marker was present, take it now
+        if take_marker:
             self.center.remove(TileColor.STARTING_PLAYER)
             self.starting_player_available = False
             self.starting_player_next_round = self.current_player
