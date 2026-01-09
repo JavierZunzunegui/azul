@@ -163,12 +163,9 @@ class TestPlayerBoard:
         # Line 2 has size 3, fill it completely
         board.pattern_lines[2] = (TileColor.BLACK, 3)
 
-        # Cannot add more (though this should typically not be called on complete lines)
-        # The line would need to be cleared first
-        # Actually, looking at the code, it checks if the color matches, so it returns True
-        # but place_in_pattern_line would return overflow
+        # Cannot add more - line is complete
         result = board.can_place_in_pattern_line(TileColor.BLACK, 2)
-        assert result is True  # Color matches, validation passes
+        assert result is False  # Line is full, cannot place
 
     def test_validates_against_standard_wall_pattern(self):
         """Verify validates against WALL_PATTERN in standard variant."""

@@ -71,7 +71,14 @@ class PlayerBoard:
             pattern_line = self.pattern_lines[line_idx]
             assert pattern_line is not None
             existing_color, _ = pattern_line
-            return existing_color == color
+            if existing_color != color:
+                return False
+
+            # Check if line is already complete
+            if self.is_pattern_line_complete(line_idx):
+                return False
+
+            return True
 
     def place_in_pattern_line(self, tiles: List[TileColor], line_idx: int) -> List[TileColor]:
         """
