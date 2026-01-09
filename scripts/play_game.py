@@ -10,11 +10,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from azul.game.state import GameState
 from azul.game.constants import GamePhase
+from azul.agents.base_agent import BaseAgent
 from azul.agents.random_agent import RandomAgent
 from azul.agents.human_agent import HumanAgent
 
 
-def play_game(num_players: int = 2, seed: int = None, verbose: bool = True, human_player: int = None):
+def play_game(num_players: int = 2, seed: int | None = None, verbose: bool = True, human_player: int | None = None):
     """
     Play a game of Azul.
 
@@ -31,7 +32,7 @@ def play_game(num_players: int = 2, seed: int = None, verbose: bool = True, huma
     state = GameState(num_players, seed=seed)
 
     # Create agents
-    agents = []
+    agents: list[BaseAgent] = []
     for i in range(num_players):
         if human_player is not None and i == human_player:
             agents.append(HumanAgent(i))
