@@ -1,6 +1,6 @@
 """Player board implementation for Azul game."""
 
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 import numpy as np
 
 from azul.game.tile import TileColor
@@ -30,7 +30,7 @@ class PlayerBoard:
 
         # Pattern lines: list of (color, count) for each line
         # None if line is empty, otherwise (TileColor, int)
-        self.pattern_lines: List[Optional[Tuple[TileColor, int]]] = [None] * 5
+        self.pattern_lines: List[Tuple[TileColor, int] | None] = [None] * 5
 
         # Wall: 5x5 boolean array indicating placed tiles
         self.wall = np.zeros((WALL_SIZE, WALL_SIZE), dtype=bool)
@@ -127,7 +127,7 @@ class PlayerBoard:
         _, count = pattern_line
         return count == PATTERN_LINE_SIZES[line_idx]
 
-    def get_wall_position_for_color(self, line_idx: int, color: TileColor) -> Optional[Tuple[int, int]]:
+    def get_wall_position_for_color(self, line_idx: int, color: TileColor) -> Tuple[int, int] | None:
         """
         Get wall position (row, col) for a color in given pattern line.
 

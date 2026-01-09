@@ -1,6 +1,6 @@
 """Game state implementation for Azul."""
 
-from typing import List, Optional
+from typing import List
 from copy import deepcopy
 
 from azul.game.tile import TileColor
@@ -20,7 +20,7 @@ class GameState:
     def __init__(
         self,
         num_players: int,
-        seed: Optional[int] = None,
+        seed: int | None = None,
         use_gray_variant: bool = False
     ):
         """
@@ -74,7 +74,7 @@ class GameState:
 
             self.factories[factory_idx] = tiles
 
-    def get_legal_actions(self, player_idx: Optional[int] = None) -> List[Action]:
+    def get_legal_actions(self, player_idx: int | None = None) -> List[Action]:
         """
         Get legal actions for current player.
 

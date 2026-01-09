@@ -1,7 +1,7 @@
 """Tile bag implementation for Azul game."""
 
 import random
-from typing import List, Optional
+from typing import List
 
 from azul.game.tile import TileColor
 from azul.game.constants import TILES_PER_COLOR
@@ -10,7 +10,7 @@ from azul.game.constants import TILES_PER_COLOR
 class TileBag:
     """Manages the tile bag and drawing tiles."""
 
-    def __init__(self, seed: Optional[int] = None):
+    def __init__(self, seed: int | None = None):
         """
         Initialize tile bag with all tiles.
 
