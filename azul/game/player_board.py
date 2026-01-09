@@ -371,12 +371,15 @@ class PlayerBoard:
 
     def update_score(self, points: int) -> None:
         """
-        Update score, ensuring it doesn't go below 0.
+        Update score by adding points (can be negative for penalties).
+
+        Note: Score can temporarily go negative during a round.
+        It will be clamped to 0 at the end of each round per official Azul rules.
 
         Args:
             points: Points to add (can be negative for penalties)
         """
-        self.score = max(0, self.score + points)
+        self.score += points
 
     def __str__(self) -> str:
         """String representation of the board for debugging."""

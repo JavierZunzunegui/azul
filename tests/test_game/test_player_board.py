@@ -1225,15 +1225,15 @@ class TestPlayerBoard:
 
         assert board.score == 15
 
-    def test_score_never_negative(self):
-        """Verify score never goes below 0 (floor constraint)."""
+    def test_score_can_be_negative_temporarily(self):
+        """Verify score can be negative during a round (official Azul rules)."""
         board = PlayerBoard()
 
         board.score = 5
         board.update_score(-10)
 
-        # Score should be 0, not -5
-        assert board.score == 0
+        # Score should be -5 (will be clamped at round end in GameState)
+        assert board.score == -5
 
     def test_score_updates_cumulative(self):
         """Verify multiple score updates are cumulative."""

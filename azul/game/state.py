@@ -258,6 +258,11 @@ class GameState:
             floor_tiles, has_marker = board.clear_floor_line()
             self.discard.extend(floor_tiles)
 
+        # Clamp all scores to 0 (official Azul rules: score never negative between rounds)
+        for board in self.player_boards:
+            if board.score < 0:
+                board.score = 0
+
         # Check game over
         if self.is_terminal():
             self.phase = GamePhase.GAME_OVER
