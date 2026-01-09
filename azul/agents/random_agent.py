@@ -11,6 +11,8 @@ from azul.agents.base_agent import BaseAgent
 class RandomAgent(BaseAgent):
     """Agent that selects actions uniformly at random."""
 
+    rng: random.Random
+
     def __init__(self, player_id: int, seed: int | None = None):
         """
         Initialize random agent.

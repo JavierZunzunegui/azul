@@ -1,5 +1,6 @@
 """Game constants for Azul."""
 
+from typing import ClassVar
 from azul.game.tile import TileColor
 
 # Tile configuration
@@ -38,6 +39,6 @@ WALL_PATTERN = [
 # Game phases
 class GamePhase:
     """Game phase constants."""
-    FACTORY_OFFER = "FACTORY_OFFER"
-    WALL_TILING = "WALL_TILING"
-    GAME_OVER = "GAME_OVER"
+    FACTORY_OFFER: ClassVar[str] = "FACTORY_OFFER"
+    WALL_TILING: ClassVar[str] = "WALL_TILING"
+    GAME_OVER: ClassVar[str] = "GAME_OVER"

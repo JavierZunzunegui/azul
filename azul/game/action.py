@@ -1,5 +1,6 @@
 """Action representation for Azul game."""
 
+from typing import ClassVar
 from azul.game.tile import TileColor
 
 
@@ -97,8 +98,13 @@ class Action:
     """Represents a player action in Azul."""
 
     # Source types
-    SOURCE_FACTORY = "factory"
-    SOURCE_CENTER = "center"
+    SOURCE_FACTORY: ClassVar[str] = "factory"
+    SOURCE_CENTER: ClassVar[str] = "center"
+
+    # Instance fields
+    source_id: int
+    tile_color: TileColor
+    target_pattern_line: int
 
     def __init__(
         self,

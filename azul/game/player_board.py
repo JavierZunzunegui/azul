@@ -2,6 +2,7 @@
 
 from typing import List, Tuple
 import numpy as np
+import numpy.typing as npt
 
 from azul.game.tile import TileColor
 from azul.game.constants import (
@@ -18,6 +19,24 @@ from azul.game.constants import (
 
 class PlayerBoard:
     """Manages a single player's board state."""
+
+    # Board configuration
+    use_gray_variant: bool
+
+    # Pattern lines: list of (color, count) for each line
+    pattern_lines: List[Tuple[TileColor, int] | None]
+
+    # Wall: 5x5 boolean array indicating placed tiles
+    wall: npt.NDArray[np.bool_]
+
+    # Wall colors: track which color is at each position
+    wall_colors: npt.NDArray[np.object_]
+
+    # Floor line: list of tiles
+    floor_line: List[TileColor]
+
+    # Score
+    score: int
 
     def __init__(self, use_gray_variant: bool = False) -> None:
         """

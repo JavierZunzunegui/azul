@@ -10,6 +10,9 @@ from azul.game.constants import TILES_PER_COLOR
 class TileBag:
     """Manages the tile bag and drawing tiles."""
 
+    rng: random.Random
+    tiles: List[TileColor]
+
     def __init__(self, seed: int | None = None):
         """
         Initialize tile bag with all tiles.

@@ -10,6 +10,8 @@ from azul.game.action import Action
 class BaseAgent(ABC):
     """Abstract agent interface."""
 
+    player_id: int
+
     def __init__(self, player_id: int):
         """
         Initialize agent.

@@ -17,6 +17,24 @@ from azul.game.action import Action
 class GameState:
     """Complete game state representation."""
 
+    # Game configuration
+    num_players: int
+    num_factories: int
+
+    # Game components
+    player_boards: List[PlayerBoard]
+    bag: TileBag
+    factories: List[List[TileColor]]
+    center: List[TileColor]
+    discard: List[TileColor]
+
+    # Game state
+    current_player: int
+    round_number: int
+    phase: str
+    starting_player_next_round: int
+    starting_player_available: bool
+
     def __init__(
         self,
         num_players: int,
