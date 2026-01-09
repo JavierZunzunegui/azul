@@ -1,6 +1,6 @@
 """Game state implementation for Azul."""
 
-from typing import List, Optional, Tuple
+from typing import List, Optional
 from copy import deepcopy
 
 from azul.game.tile import TileColor

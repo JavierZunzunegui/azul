@@ -1,6 +1,5 @@
 """Action representation for Azul game."""
 
-from typing import Optional
 from azul.game.tile import TileColor
 
 

@@ -31,7 +31,6 @@ class BaseAgent(ABC):
         Returns:
             Selected action
         """
-        pass
 
     def game_over(self, final_state: GameState, reward: float) -> None:
         """

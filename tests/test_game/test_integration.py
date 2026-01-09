@@ -1,6 +1,5 @@
 """Integration tests for complete game scenarios."""
 
-import pytest
 from azul.game.state import GameState
 from azul.game.tile import TileColor
 from azul.game.constants import GamePhase

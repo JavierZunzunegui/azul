@@ -1,15 +1,12 @@
 """Tests for PlayerBoard class."""
 
 import pytest
-import numpy as np
 from azul.game.player_board import PlayerBoard
 from azul.game.tile import TileColor
 from azul.game.constants import (
-    PATTERN_LINE_SIZES,
     WALL_SIZE,
     WALL_PATTERN,
     FLOOR_LINE_SIZE,
-    FLOOR_PENALTIES,
     HORIZONTAL_LINE_BONUS,
     VERTICAL_LINE_BONUS,
     COLOR_SET_BONUS,

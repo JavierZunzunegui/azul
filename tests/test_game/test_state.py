@@ -3,7 +3,7 @@
 import pytest
 from azul.game.state import GameState
 from azul.game.tile import TileColor
-from azul.game.constants import GamePhase, FACTORIES_BY_PLAYER_COUNT
+from azul.game.constants import GamePhase
 from azul.game.action import Action
 
 

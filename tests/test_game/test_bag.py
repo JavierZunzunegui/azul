@@ -1,6 +1,5 @@
 """Tests for TileBag tile management."""
 
-import pytest
 from collections import Counter
 from azul.game.bag import TileBag
 from azul.game.tile import TileColor
