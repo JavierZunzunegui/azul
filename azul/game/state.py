@@ -154,10 +154,12 @@ class GameState:
             # Place in pattern line
             overflow = board.place_in_pattern_line(tiles, action.target_pattern_line)
             if overflow:
-                board.add_to_floor(overflow)
+                floor_overflow = board.add_to_floor(overflow)
+                self.discard.extend(floor_overflow)
         else:
             # Place directly in floor
-            board.add_to_floor(tiles)
+            floor_overflow = board.add_to_floor(tiles)
+            self.discard.extend(floor_overflow)
 
         # Move to next player
         self._next_player()
@@ -211,7 +213,9 @@ class GameState:
 
             # Add marker to floor line
             board = self.player_boards[self.current_player]
-            board.add_to_floor([TileColor.STARTING_PLAYER])
+            floor_overflow = board.add_to_floor([TileColor.STARTING_PLAYER])
+            # Marker should always fit in floor (max 7 tiles), but handle overflow anyway
+            self.discard.extend(floor_overflow)
 
         return taken
 

@@ -101,10 +101,8 @@ class TestIntegration:
         # Count all tiles at end
         total_tiles = count_all_tiles(state)
 
-        # At game end, most tiles should be on walls, some in discard, some in bag
-        # Allow tolerance for tiles in various states at game end
-        assert total_tiles >= 80, f"Too many tiles lost: only {total_tiles} tiles found"
-        assert total_tiles <= 100, f"Too many tiles: {total_tiles} tiles found"
+        # At game end, should have exactly 100 tiles
+        assert total_tiles == 100, f"Tile conservation violated: {total_tiles} tiles (expected 100)"
 
     def test_complete_3_player_game(self):
         """Verify complete 3-player game runs without errors."""
@@ -425,13 +423,11 @@ class TestIntegration:
         action_count = 0
 
         while state.phase != GamePhase.GAME_OVER and action_count < max_actions:
-            # Check tile conservation only during stable phases (FACTORY_OFFER)
-            # During WALL_TILING, tiles are in transit so count might be off
+            # Check tile conservation during FACTORY_OFFER phase
             if state.phase == GamePhase.FACTORY_OFFER:
                 total_tiles = count_all_tiles(state)
-                # Allow tolerance for tiles in various states during game
-                assert total_tiles >= 85, f"Too many tiles lost: {total_tiles} tiles"
-                assert total_tiles <= 100, f"Too many tiles: {total_tiles} tiles"
+                # Should always have exactly 100 tiles
+                assert total_tiles == 100, f"Tile conservation violated: {total_tiles} tiles (expected 100)"
 
             legal_actions = state.get_legal_actions()
             if not legal_actions:
@@ -444,11 +440,9 @@ class TestIntegration:
 
         # Final check after game over
         if state.phase == GamePhase.GAME_OVER:
-            # In game over phase, all tiles should be on walls or in discard
-            # (or remaining in bag if game ended early)
+            # In game over phase, all tiles should be accounted for
             total_tiles = count_all_tiles(state)
-            # Allow tolerance for game end state complexity
-            assert total_tiles >= 80, f"Too many tiles lost: {total_tiles} tiles"
+            assert total_tiles == 100, f"Tile conservation violated at game end: {total_tiles} tiles"
 
     def test_tile_conservation_with_refills(self):
         """Verify tile conservation across bag refills."""
@@ -462,9 +456,8 @@ class TestIntegration:
             # Periodically check conservation during stable phases
             if action_count % 50 == 0 and state.phase == GamePhase.FACTORY_OFFER:
                 total_tiles = count_all_tiles(state)
-                # Allow tolerance for complexity of multi-player state
-                assert total_tiles >= 85, f"Too many tiles lost: {total_tiles} tiles"
-                assert total_tiles <= 100, f"Too many tiles: {total_tiles} tiles"
+                # Should always have exactly 100 tiles
+                assert total_tiles == 100, f"Tile conservation violated: {total_tiles} tiles (expected 100)"
 
             legal_actions = state.get_legal_actions()
             if not legal_actions:
@@ -478,8 +471,7 @@ class TestIntegration:
         # Final check after game over
         if state.phase == GamePhase.GAME_OVER:
             total_tiles = count_all_tiles(state)
-            # Allow tolerance for game end state complexity
-            assert total_tiles >= 80, f"Too many tiles lost: {total_tiles} tiles"
+            assert total_tiles == 100, f"Tile conservation violated at game end: {total_tiles} tiles"
 
     def test_all_tiles_accounted_for_at_end(self):
         """Verify all tiles accounted for at game end."""
@@ -488,19 +480,25 @@ class TestIntegration:
         # Count tiles in final state
         total_tiles = count_all_tiles(state)
 
-        # At game end, allow tolerance for tiles in various states
-        # (tiles might remain in bag, pattern lines, or floor lines)
-        assert total_tiles >= 80, f"Too many tiles lost: only {total_tiles} tiles"
-        assert total_tiles <= 100, f"Too many tiles: {total_tiles} tiles"
+        # At game end, should have exactly 100 tiles
+        assert total_tiles == 100, f"Tile conservation violated: {total_tiles} tiles (expected 100)"
 
-        # All tiles should be either on walls, in discard, or in bag
+        # Verify tiles are properly distributed
         wall_tiles = sum(board.wall.sum() for board in state.player_boards)
         discard_tiles = len(state.discard)
         bag_tiles = state.bag.count()
+        pattern_tiles = sum(
+            sum(count for _, count in [line for line in board.pattern_lines if line])
+            for board in state.player_boards
+        )
+        floor_tiles = sum(
+            len([t for t in board.floor_line if t != TileColor.STARTING_PLAYER])
+            for board in state.player_boards
+        )
 
-        # These three should account for most tiles (excluding pattern lines and floor)
-        accounted = wall_tiles + discard_tiles + bag_tiles
-        assert accounted >= 75, f"Only {accounted} tiles accounted for"
+        # All regular tiles accounted for across all locations
+        accounted = wall_tiles + discard_tiles + bag_tiles + pattern_tiles + floor_tiles
+        assert accounted == 100, f"Tiles accounted: {accounted} (wall:{wall_tiles} discard:{discard_tiles} bag:{bag_tiles} pattern:{pattern_tiles} floor:{floor_tiles})"
 
     # ===== Reproducibility Tests =====
 

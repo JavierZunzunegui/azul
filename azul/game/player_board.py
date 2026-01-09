@@ -277,17 +277,24 @@ class PlayerBoard:
         # If incomplete, return all tiles
         return [color] * (count - 1 if was_complete else count)
 
-    def add_to_floor(self, tiles: List[TileColor]) -> None:
+    def add_to_floor(self, tiles: List[TileColor]) -> List[TileColor]:
         """
         Add tiles to floor line.
 
         Args:
             tiles: Tiles to add to floor
+
+        Returns:
+            Overflow tiles that didn't fit in floor (to be discarded)
         """
+        overflow = []
         for tile in tiles:
             if len(self.floor_line) < FLOOR_LINE_SIZE:
                 self.floor_line.append(tile)
-            # Tiles beyond floor line capacity are simply discarded
+            else:
+                # Tiles beyond floor line capacity overflow to discard
+                overflow.append(tile)
+        return overflow
 
     def calculate_floor_penalty(self) -> int:
         """
