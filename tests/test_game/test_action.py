@@ -1,7 +1,7 @@
 """Tests for Action class."""
 
 import pytest
-from azul.game.action import Action
+from azul.game.action import Action, ActionRegistry
 from azul.game.tile import TileColor
 
 
@@ -220,11 +220,11 @@ class TestAction:
 
     def test_from_index_reconstructs_action(self):
         """Verify from_index correctly reconstructs specific action."""
-        # Index 0 should be: factory 0, first color (BLUE), pattern line 0
+        # Index 0 should be: center, first color (BLUE), pattern line 0
         action = Action.from_index(0, num_factories=9)
 
-        assert action.source_type == Action.SOURCE_FACTORY
-        assert action.source_id == 0
+        assert action.source_type == Action.SOURCE_CENTER
+        assert action.source_id == -1
         assert action.tile_color == TileColor.BLUE
         assert action.target_pattern_line == 0
 
@@ -380,12 +380,14 @@ class TestAction:
         assert reconstructed.source_id == 8
 
     def test_center_source_encoding(self):
-        """Verify center source (source_idx = num_factories) encodes correctly."""
+        """Verify center source encodes correctly (center-first ordering)."""
         num_factories = 9
         action = Action.from_center(tile_color=TileColor.RED, target_line=3)
         index = action.to_index(num_factories)
 
-        # Center should be encoded as source_idx = num_factories
+        # Center actions should be in indices 0-29
+        assert 0 <= index < 30
+
         # Verify by reconstruction
         reconstructed = Action.from_index(index, num_factories)
 
@@ -444,3 +446,236 @@ class TestAction:
                 index = action.to_index(num_factories)
 
                 assert 0 <= index < action_space_size
+
+
+class TestActionRegistry:
+    """Tests for ActionRegistry class."""
+
+    # ===== Action Count Tests =====
+
+    def test_registry_generates_correct_count_5_factories(self):
+        """Verify ActionRegistry generates 180 actions for 5 factories (2 players)."""
+        actions = ActionRegistry.get_all_actions(5)
+        assert len(actions) == 180  # (5 + 1) * 5 * 6
+
+    def test_registry_generates_correct_count_7_factories(self):
+        """Verify ActionRegistry generates 240 actions for 7 factories (3 players)."""
+        actions = ActionRegistry.get_all_actions(7)
+        assert len(actions) == 240  # (7 + 1) * 5 * 6
+
+    def test_registry_generates_correct_count_9_factories(self):
+        """Verify ActionRegistry generates 300 actions for 9 factories (4 players)."""
+        actions = ActionRegistry.get_all_actions(9)
+        assert len(actions) == 300  # (9 + 1) * 5 * 6
+
+    # ===== Center-First Ordering Tests =====
+
+    def test_registry_center_first_ordering(self):
+        """Verify IDs 0-29 are all center actions, then factory actions follow."""
+        actions = ActionRegistry.get_all_actions(9)
+
+        # First 30 actions (IDs 0-29) should all be center (source_id=-1)
+        for i in range(30):
+            assert actions[i].source_id == -1, f"Action at index {i} should be center"
+
+        # Next 30 actions (IDs 30-59) should all be factory 0
+        for i in range(30, 60):
+            assert actions[i].source_id == 0, f"Action at index {i} should be factory 0"
+
+        # Next 30 actions (IDs 60-89) should all be factory 1
+        for i in range(60, 90):
+            assert actions[i].source_id == 1, f"Action at index {i} should be factory 1"
+
+    def test_registry_center_actions_first(self):
+        """Verify center actions come before any factory actions."""
+        actions = ActionRegistry.get_all_actions(9)
+
+        # Find first center and first factory action indices
+        first_center_idx = None
+        first_factory_idx = None
+
+        for i, action in enumerate(actions):
+            if action.source_id == -1 and first_center_idx is None:
+                first_center_idx = i
+            if action.source_id >= 0 and first_factory_idx is None:
+                first_factory_idx = i
+            if first_center_idx is not None and first_factory_idx is not None:
+                break
+
+        assert first_center_idx < first_factory_idx, "Center actions should come before factory actions"
+
+    # ===== No Duplicates Tests =====
+
+    def test_registry_no_duplicate_actions(self):
+        """Verify each (source_id, color, target_line) appears exactly once."""
+        actions = ActionRegistry.get_all_actions(9)
+
+        # Use set to detect duplicates
+        action_set = set(actions)
+
+        assert len(action_set) == len(actions), "Found duplicate actions in registry"
+        assert len(action_set) == 300, "Should have exactly 300 unique actions"
+
+    def test_registry_all_actions_unique(self):
+        """Verify all generated actions are unique across different num_factories."""
+        for num_factories in [5, 7, 9]:
+            actions = ActionRegistry.get_all_actions(num_factories)
+            action_set = set(actions)
+
+            expected_count = (num_factories + 1) * 5 * 6
+            assert len(action_set) == expected_count
+            assert len(actions) == len(action_set)
+
+    # ===== Bidirectional Lookup Tests =====
+
+    def test_registry_bidirectional_lookup(self):
+        """Verify action → ID → action round-trip works."""
+        actions = ActionRegistry.get_all_actions(9)
+
+        for expected_id, action in enumerate(actions):
+            # Get ID from action
+            action_id = ActionRegistry.get_reverse_dict(9)[action]
+            assert action_id == expected_id
+
+            # Get action from ID
+            retrieved_action = ActionRegistry.get_action_dict(9)[action_id]
+            assert retrieved_action == action
+
+    def test_action_dict_contains_all_indices(self):
+        """Verify action_dict has entries for all valid indices."""
+        num_factories = 9
+        action_dict = ActionRegistry.get_action_dict(num_factories)
+
+        expected_size = Action.get_action_space_size(num_factories)
+        assert len(action_dict) == expected_size
+
+        # Check all indices from 0 to size-1 are present
+        for i in range(expected_size):
+            assert i in action_dict
+
+    def test_reverse_dict_contains_all_actions(self):
+        """Verify reverse_dict has entries for all actions."""
+        num_factories = 9
+        reverse_dict = ActionRegistry.get_reverse_dict(num_factories)
+
+        expected_size = Action.get_action_space_size(num_factories)
+        assert len(reverse_dict) == expected_size
+
+    # ===== Caching Tests =====
+
+    def test_registry_caching(self):
+        """Verify multiple calls return same cached objects."""
+        # First call
+        actions1 = ActionRegistry.get_all_actions(9)
+        action_dict1 = ActionRegistry.get_action_dict(9)
+        reverse_dict1 = ActionRegistry.get_reverse_dict(9)
+
+        # Second call
+        actions2 = ActionRegistry.get_all_actions(9)
+        action_dict2 = ActionRegistry.get_action_dict(9)
+        reverse_dict2 = ActionRegistry.get_reverse_dict(9)
+
+        # Should return same cached objects
+        assert actions1 is actions2
+        assert action_dict1 is action_dict2
+        assert reverse_dict1 is reverse_dict2
+
+    def test_registry_caches_per_num_factories(self):
+        """Verify separate caches for different num_factories values."""
+        actions_5 = ActionRegistry.get_all_actions(5)
+        actions_7 = ActionRegistry.get_all_actions(7)
+        actions_9 = ActionRegistry.get_all_actions(9)
+
+        # Different num_factories should have different caches
+        assert actions_5 is not actions_7
+        assert actions_7 is not actions_9
+        assert actions_5 is not actions_9
+
+        # But same num_factories should return cached
+        assert actions_9 is ActionRegistry.get_all_actions(9)
+
+    # ===== Integration with Action Methods Tests =====
+
+    def test_to_index_uses_registry(self):
+        """Verify Action.to_index() correctly uses ActionRegistry."""
+        action = Action.from_center(TileColor.BLUE, 0)
+        index = action.to_index(9)
+
+        # Center actions should have indices 0-29
+        assert 0 <= index < 30
+
+    def test_from_index_uses_registry(self):
+        """Verify Action.from_index() correctly uses ActionRegistry."""
+        # Index 0 should be first center action
+        action = Action.from_index(0, 9)
+
+        assert action.source_id == -1
+        assert action.tile_color == TileColor.BLUE
+        assert action.target_pattern_line == 0
+
+    def test_registry_matches_to_index_from_index(self):
+        """Verify registry ordering matches to_index/from_index behavior."""
+        actions = ActionRegistry.get_all_actions(9)
+
+        for expected_id, action in enumerate(actions):
+            # to_index should return the same ID
+            actual_id = action.to_index(9)
+            assert actual_id == expected_id
+
+            # from_index should return the same action
+            retrieved_action = Action.from_index(expected_id, 9)
+            assert retrieved_action == action
+
+    # ===== Complete Coverage Tests =====
+
+    def test_registry_covers_all_sources(self):
+        """Verify registry includes actions from all sources."""
+        num_factories = 9
+        actions = ActionRegistry.get_all_actions(num_factories)
+
+        # Extract unique source_ids
+        source_ids = {action.source_id for action in actions}
+
+        # Should have center (-1) and all factories (0 to 8)
+        expected_sources = {-1} | set(range(num_factories))
+        assert source_ids == expected_sources
+
+    def test_registry_covers_all_colors(self):
+        """Verify registry includes actions for all tile colors."""
+        actions = ActionRegistry.get_all_actions(9)
+
+        # Extract unique colors
+        colors = {action.tile_color for action in actions}
+
+        # Should have all 5 tile colors
+        expected_colors = set(TileColor.get_tile_colors())
+        assert colors == expected_colors
+
+    def test_registry_covers_all_targets(self):
+        """Verify registry includes actions for all target lines."""
+        actions = ActionRegistry.get_all_actions(9)
+
+        # Extract unique target_pattern_lines
+        targets = {action.target_pattern_line for action in actions}
+
+        # Should have pattern lines 0-4 and floor (-1)
+        expected_targets = {0, 1, 2, 3, 4, -1}
+        assert targets == expected_targets
+
+    def test_registry_specific_action_lookup(self):
+        """Verify specific actions can be looked up correctly."""
+        # Create a specific action
+        action = Action.from_factory(3, TileColor.RED, 2)
+
+        # Get its ID
+        reverse_dict = ActionRegistry.get_reverse_dict(9)
+        action_id = reverse_dict[action]
+
+        # Look it back up
+        action_dict = ActionRegistry.get_action_dict(9)
+        retrieved_action = action_dict[action_id]
+
+        assert retrieved_action == action
+        assert retrieved_action.source_id == 3
+        assert retrieved_action.tile_color == TileColor.RED
+        assert retrieved_action.target_pattern_line == 2

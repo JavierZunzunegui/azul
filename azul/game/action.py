@@ -3,6 +3,96 @@
 from azul.game.tile import TileColor
 
 
+class ActionRegistry:
+    """Registry for enumerating all possible actions with bidirectional lookup."""
+
+    _cache: dict[int, tuple[list['Action'], dict[int, 'Action'], dict['Action', int]]] = {}
+
+    @classmethod
+    def _generate_actions(cls, num_factories: int) -> list['Action']:
+        """
+        Generate all actions: center first, then factories 0 to num_factories-1.
+
+        Args:
+            num_factories: Number of factory displays
+
+        Returns:
+            List of all possible actions in order
+        """
+        actions = []
+
+        # Center first (source_id = -1), then factories (0 to num_factories-1)
+        sources = [-1] + list(range(num_factories))
+
+        for source_id in sources:
+            for color in TileColor.get_tile_colors():  # 5 colors
+                for target_line in list(range(5)) + [-1]:  # 0-4, then floor (-1)
+                    # Import Action here to avoid circular dependency
+                    actions.append(Action(source_id, color, target_line))
+
+        return actions
+
+    @classmethod
+    def _get_or_generate(cls, num_factories: int) -> tuple[list['Action'], dict[int, 'Action'], dict['Action', int]]:
+        """
+        Get from cache or generate and cache.
+
+        Args:
+            num_factories: Number of factory displays
+
+        Returns:
+            Tuple of (actions_list, action_dict, reverse_dict)
+        """
+        if num_factories not in cls._cache:
+            actions = cls._generate_actions(num_factories)
+            action_dict = {i: action for i, action in enumerate(actions)}
+            reverse_dict = {action: i for i, action in enumerate(actions)}
+            cls._cache[num_factories] = (actions, action_dict, reverse_dict)
+        return cls._cache[num_factories]
+
+    @classmethod
+    def get_all_actions(cls, num_factories: int = 9) -> list['Action']:
+        """
+        Get ordered list of all possible actions (center first).
+
+        Args:
+            num_factories: Number of factory displays
+
+        Returns:
+            List of all actions in index order
+        """
+        actions, _, _ = cls._get_or_generate(num_factories)
+        return actions
+
+    @classmethod
+    def get_action_dict(cls, num_factories: int = 9) -> dict[int, 'Action']:
+        """
+        Get mapping: ID → Action.
+
+        Args:
+            num_factories: Number of factory displays
+
+        Returns:
+            Dictionary mapping action index to Action object
+        """
+        _, action_dict, _ = cls._get_or_generate(num_factories)
+        return action_dict
+
+    @classmethod
+    def get_reverse_dict(cls, num_factories: int = 9) -> dict['Action', int]:
+        """
+        Get mapping: Action → ID.
+
+        Args:
+            num_factories: Number of factory displays
+
+        Returns:
+            Dictionary mapping Action object to action index
+        """
+        _, _, reverse_dict = cls._get_or_generate(num_factories)
+        return reverse_dict
+
+
 class Action:
     """Represents a player action in Azul."""
 
@@ -104,8 +194,8 @@ class Action:
         """
         Convert action to discrete index for neural network.
 
-        Index calculation:
-        - Sources: factories (0 to num_factories-1) + center (num_factories)
+        Index calculation (center-first ordering):
+        - Sources: center (-1) first, then factories (0 to num_factories-1)
         - Colors: 5 regular colors (excluding starting player marker)
         - Targets: 5 pattern lines + 1 floor = 6 options
 
@@ -117,34 +207,16 @@ class Action:
         Returns:
             Action index
         """
-        # Get source index
-        if self.source_type == self.SOURCE_FACTORY:
-            source_idx = self.source_id
-        else:
-            source_idx = num_factories  # Center is after all factories
-
-        # Get color index
-        color_list = TileColor.get_tile_colors()
-        color_idx = color_list.index(self.tile_color)
-
-        # Get target index (0-4 for pattern lines, 5 for floor)
-        target_idx = self.target_pattern_line if self.target_pattern_line >= 0 else 5
-
-        # Calculate flat index
-        num_sources = num_factories + 1
-        num_colors = 5
-        num_targets = 6
-
-        index = (source_idx * num_colors * num_targets +
-                 color_idx * num_targets +
-                 target_idx)
-
-        return index
+        reverse_dict = ActionRegistry.get_reverse_dict(num_factories)
+        return reverse_dict[self]
 
     @classmethod
     def from_index(cls, index: int, num_factories: int = 9) -> 'Action':
         """
         Convert discrete index to action.
+
+        Index calculation (center-first ordering):
+        - Sources: center (-1) first, then factories (0 to num_factories-1)
 
         Args:
             index: Action index
@@ -153,27 +225,8 @@ class Action:
         Returns:
             Action instance
         """
-        num_colors = 5
-        num_targets = 6
-
-        # Decode index
-        source_idx = index // (num_colors * num_targets)
-        remainder = index % (num_colors * num_targets)
-        color_idx = remainder // num_targets
-        target_idx = remainder % num_targets
-
-        # Convert to action components
-        if source_idx < num_factories:
-            source_id = source_idx
-        else:
-            source_id = -1
-
-        color_list = TileColor.get_tile_colors()
-        tile_color = color_list[color_idx]
-
-        target_pattern_line = target_idx if target_idx < 5 else -1
-
-        return cls(source_id, tile_color, target_pattern_line)
+        action_dict = ActionRegistry.get_action_dict(num_factories)
+        return action_dict[index]
 
     @staticmethod
     def get_action_space_size(num_factories: int = 9) -> int:
