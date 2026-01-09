@@ -32,7 +32,7 @@ class Action:
         self.tile_color = tile_color
         self.target_pattern_line = target_pattern_line
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         """Check equality."""
         if not isinstance(other, Action):
             return False
@@ -68,7 +68,7 @@ class Action:
         )
 
     @classmethod
-    def from_factory(cls, factory_id: int, tile_color: TileColor, target_line: int):
+    def from_factory(cls, factory_id: int, tile_color: TileColor, target_line: int) -> 'Action':
         """
         Create action for taking tiles from factory.
 
@@ -83,7 +83,7 @@ class Action:
         return cls(cls.SOURCE_FACTORY, factory_id, tile_color, target_line)
 
     @classmethod
-    def from_center(cls, tile_color: TileColor, target_line: int):
+    def from_center(cls, tile_color: TileColor, target_line: int) -> 'Action':
         """
         Create action for taking tiles from center.
 
@@ -138,7 +138,7 @@ class Action:
         return index
 
     @classmethod
-    def from_index(cls, index: int, num_factories: int = 9):
+    def from_index(cls, index: int, num_factories: int = 9) -> 'Action':
         """
         Convert discrete index to action.
 

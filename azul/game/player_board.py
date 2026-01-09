@@ -19,7 +19,7 @@ from azul.game.constants import (
 class PlayerBoard:
     """Manages a single player's board state."""
 
-    def __init__(self, use_gray_variant: bool = False):
+    def __init__(self, use_gray_variant: bool = False) -> None:
         """
         Initialize player board.
 

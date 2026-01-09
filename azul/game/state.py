@@ -299,7 +299,7 @@ class GameState:
 
         # Tiebreaker: most complete horizontal lines
         if len(winners) > 1:
-            def count_horizontal_lines(board):
+            def count_horizontal_lines(board: PlayerBoard) -> int:
                 count = 0
                 for row in range(5):
                     if all(board.wall[row, :]):
@@ -311,7 +311,7 @@ class GameState:
 
         return winners
 
-    def clone(self):
+    def clone(self) -> 'GameState':
         """Create a deep copy of the game state."""
         return deepcopy(self)
 

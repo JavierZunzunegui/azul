@@ -12,7 +12,7 @@ class TileColor(Enum):
     WHITE = auto()
     STARTING_PLAYER = auto()  # Special marker
 
-    def __str__(self):
+    def __str__(self) -> str:
         """String representation for display."""
         color_map = {
             TileColor.BLUE: "B",
@@ -25,6 +25,6 @@ class TileColor(Enum):
         return color_map.get(self, "?")
 
     @classmethod
-    def get_tile_colors(cls):
+    def get_tile_colors(cls) -> list['TileColor']:
         """Get all regular tile colors (excluding starting player marker)."""
         return [cls.BLUE, cls.YELLOW, cls.RED, cls.BLACK, cls.WHITE]
