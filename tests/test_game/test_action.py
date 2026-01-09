@@ -31,7 +31,6 @@ class TestAction:
     def test_direct_constructor_works(self):
         """Verify direct constructor instantiation works correctly."""
         action = Action(
-            source_type=Action.SOURCE_FACTORY,
             source_id=5,
             tile_color=TileColor.YELLOW,
             target_pattern_line=1
@@ -41,6 +40,17 @@ class TestAction:
         assert action.source_id == 5
         assert action.tile_color == TileColor.YELLOW
         assert action.target_pattern_line == 1
+
+    def test_source_type_derived_from_source_id(self):
+        """Verify source_type is correctly derived from source_id."""
+        # Factory actions (source_id >= 0)
+        for factory_id in [0, 1, 5, 8]:
+            action = Action(factory_id, TileColor.BLUE, 0)
+            assert action.source_type == Action.SOURCE_FACTORY
+
+        # Center action (source_id == -1)
+        action = Action(-1, TileColor.BLUE, 0)
+        assert action.source_type == Action.SOURCE_CENTER
 
     def test_floor_target_action(self):
         """Verify action with floor target (-1) is created correctly."""

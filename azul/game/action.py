@@ -12,7 +12,6 @@ class Action:
 
     def __init__(
         self,
-        source_type: str,
         source_id: int,
         tile_color: TileColor,
         target_pattern_line: int
@@ -21,22 +20,29 @@ class Action:
         Initialize an action.
 
         Args:
-            source_type: "factory" or "center"
             source_id: Factory index (0-8) or -1 for center
             tile_color: Color of tiles to take
             target_pattern_line: Pattern line index (0-4) or -1 for floor
         """
-        self.source_type = source_type
         self.source_id = source_id
         self.tile_color = tile_color
         self.target_pattern_line = target_pattern_line
+
+    @property
+    def source_type(self) -> str:
+        """
+        Derive source type from source_id.
+
+        Returns:
+            "factory" if source_id >= 0, "center" if source_id == -1
+        """
+        return self.SOURCE_CENTER if self.source_id == -1 else self.SOURCE_FACTORY
 
     def __eq__(self, other: object) -> bool:
         """Check equality."""
         if not isinstance(other, Action):
             return False
         return (
-            self.source_type == other.source_type and
             self.source_id == other.source_id and
             self.tile_color == other.tile_color and
             self.target_pattern_line == other.target_pattern_line
@@ -45,7 +51,6 @@ class Action:
     def __hash__(self) -> int:
         """Hash for use in sets/dicts."""
         return hash((
-            self.source_type,
             self.source_id,
             self.tile_color,
             self.target_pattern_line
@@ -79,7 +84,7 @@ class Action:
         Returns:
             Action instance
         """
-        return cls(cls.SOURCE_FACTORY, factory_id, tile_color, target_line)
+        return cls(factory_id, tile_color, target_line)
 
     @classmethod
     def from_center(cls, tile_color: TileColor, target_line: int) -> 'Action':
@@ -93,7 +98,7 @@ class Action:
         Returns:
             Action instance
         """
-        return cls(cls.SOURCE_CENTER, -1, tile_color, target_line)
+        return cls(-1, tile_color, target_line)
 
     def to_index(self, num_factories: int = 9) -> int:
         """
@@ -159,10 +164,8 @@ class Action:
 
         # Convert to action components
         if source_idx < num_factories:
-            source_type = cls.SOURCE_FACTORY
             source_id = source_idx
         else:
-            source_type = cls.SOURCE_CENTER
             source_id = -1
 
         color_list = TileColor.get_tile_colors()
@@ -170,7 +173,7 @@ class Action:
 
         target_pattern_line = target_idx if target_idx < 5 else -1
 
-        return cls(source_type, source_id, tile_color, target_pattern_line)
+        return cls(source_id, tile_color, target_pattern_line)
 
     @staticmethod
     def get_action_space_size(num_factories: int = 9) -> int:
