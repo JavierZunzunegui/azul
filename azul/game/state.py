@@ -88,7 +88,7 @@ class GameState:
                 self.discard = []
                 tiles.extend(self.bag.draw(FACTORY_TILE_COUNT - len(tiles)))
 
-            self.factories[factory_idx] = tiles
+            self.factories[factory_idx] = sorted(tiles, key=lambda t: t.value)
 
     def get_legal_actions(self, player_idx: int | None = None) -> List[Action]:
         """
