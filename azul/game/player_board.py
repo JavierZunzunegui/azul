@@ -26,9 +26,6 @@ class PlayerBoard:
     # Wall: 5x5 boolean array indicating placed tiles
     wall: npt.NDArray[np.bool_]
 
-    # Wall colors: track which color is at each position
-    wall_colors: npt.NDArray[np.object_]
-
     # Floor line: list of tiles
     floor_line: List[TileColor]
 
@@ -43,9 +40,6 @@ class PlayerBoard:
 
         # Wall: 5x5 boolean array indicating placed tiles
         self.wall = np.zeros((WALL_SIZE, WALL_SIZE), dtype=bool)
-
-        # Wall colors: track which color is at each position
-        self.wall_colors = np.full((WALL_SIZE, WALL_SIZE), None, dtype=object)
 
         # Floor line: list of tiles
         self.floor_line: List[TileColor] = []
@@ -179,7 +173,6 @@ class PlayerBoard:
 
         # Place tile on wall
         self.wall[row, col] = True
-        self.wall_colors[row, col] = color
 
         # Calculate score
         points = self._score_tile_placement(row, col)
@@ -363,7 +356,7 @@ class PlayerBoard:
             color_count = 0
             for row in range(WALL_SIZE):
                 for col in range(WALL_SIZE):
-                    if self.wall_colors[row, col] == color:
+                    if self.wall[row, col] and WALL_PATTERN[row][col] == color:
                         color_count += 1
             if color_count == 5:
                 bonus += COLOR_SET_BONUS
@@ -397,7 +390,7 @@ class PlayerBoard:
             row_str = ""
             for col in range(WALL_SIZE):
                 if self.wall[row, col]:
-                    row_str += str(self.wall_colors[row, col])
+                    row_str += str(WALL_PATTERN[row][col])
                 else:
                     row_str += "."
             lines.append(f"  {row_str}")
