@@ -38,8 +38,7 @@ class GameState:
     def __init__(
         self,
         num_players: int,
-        seed: int | None = None,
-        use_gray_variant: bool = False
+        seed: int | None = None
     ):
         """
         Initialize game state.
@@ -47,7 +46,6 @@ class GameState:
         Args:
             num_players: Number of players (2-4)
             seed: Random seed for reproducible games
-            use_gray_variant: Use gray variant rules
         """
         if num_players < 2 or num_players > 4:
             raise ValueError("Number of players must be between 2 and 4")
@@ -56,7 +54,7 @@ class GameState:
         self.num_factories = FACTORIES_BY_PLAYER_COUNT[num_players]
 
         # Game components
-        self.player_boards = [PlayerBoard(use_gray_variant) for _ in range(num_players)]
+        self.player_boards = [PlayerBoard() for _ in range(num_players)]
         self.bag = TileBag(seed)
         self.factories: List[List[TileColor]] = [[] for _ in range(self.num_factories)]
         self.center: List[TileColor] = []

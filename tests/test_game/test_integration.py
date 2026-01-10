@@ -8,19 +8,18 @@ from azul.agents.random_agent import RandomAgent
 
 # ===== Helper Functions =====
 
-def play_complete_game(num_players=2, seed=42, use_gray_variant=False):
+def play_complete_game(num_players=2, seed=42):
     """
     Play a complete game with random agents and return final state.
 
     Args:
         num_players: Number of players (2-4)
         seed: Random seed for reproducibility
-        use_gray_variant: Use gray variant rules
 
     Returns:
         Final GameState after game over
     """
-    state = GameState(num_players=num_players, seed=seed, use_gray_variant=use_gray_variant)
+    state = GameState(num_players=num_players, seed=seed)
     agents = [RandomAgent(i, seed=seed + i) for i in range(num_players)]
 
     max_actions = 10000  # Safety limit to prevent infinite loops
@@ -602,17 +601,3 @@ class TestIntegration:
             winners = state.get_winners()
             assert len(winners) > 0
             assert all(0 <= w < num_players for w in winners)
-
-    def test_games_with_both_variants(self):
-        """Verify both standard and gray variant work."""
-        # Standard variant
-        state_standard = play_complete_game(num_players=2, seed=300, use_gray_variant=False)
-        assert state_standard.phase == GamePhase.GAME_OVER
-
-        # Gray variant
-        state_gray = play_complete_game(num_players=2, seed=301, use_gray_variant=True)
-        assert state_gray.phase == GamePhase.GAME_OVER
-
-        # Both should complete successfully
-        assert state_standard.get_winners()
-        assert state_gray.get_winners()

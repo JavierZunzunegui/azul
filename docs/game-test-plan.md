@@ -109,7 +109,6 @@ This is the most complex component requiring extensive testing.
 - Wall colors initializes as 5x5 grid of all None
 - Floor line initializes empty
 - Score initializes to 0
-- Gray variant flag is stored correctly
 
 ### Pattern Line Placement Validation (`can_place_in_pattern_line`)
 
@@ -128,8 +127,7 @@ This is the most complex component requiring extensive testing.
 - Cannot place when pattern line is complete (full)
 
 #### Wall Validation
-- Validates against standard wall pattern correctly
-- Validates against gray variant wall rules correctly
+- Validates against wall pattern correctly
 - Cannot place color that's already in that row on wall
 - Can place all 5 colors in their respective valid positions
 
@@ -164,18 +162,10 @@ This is the most complex component requiring extensive testing.
 
 ### Wall Position Finding (`get_wall_position_for_color`)
 
-#### Standard Variant
 - Finds correct position for each color in each row
 - Returns None for invalid color-row combinations
 - Respects WALL_PATTERN configuration
 - Each row has exactly 5 valid colors (one per column)
-
-#### Gray Variant
-- Finds first available column in row
-- Avoids columns where color already exists
-- Returns None when no valid position available
-- Handles partially filled walls correctly
-- Prioritizes leftmost available position
 
 ### Wall Tiling (`move_to_wall`)
 
@@ -295,12 +285,6 @@ This is the most complex component requiring extensive testing.
 - Score never goes below 0 (floor constraint)
 - Score of 5, penalty of 10 → score becomes 0 (not -5)
 - Score updates are cumulative
-
-### Gray Variant Specific Tests
-- Gray variant wall allows flexible tile placement
-- Gray variant respects column color uniqueness
-- Gray variant handles full rows correctly
-- Standard variant uses fixed WALL_PATTERN
 
 ---
 
@@ -643,7 +627,6 @@ tests/
 **Key gaps identified**:
 - No validation of scoring edge cases (multiple adjacencies)
 - No validation of bag refill during round setup
-- No validation of gray variant wall placement
 - No stress testing with many games
 - No validation of tile conservation throughout game
 

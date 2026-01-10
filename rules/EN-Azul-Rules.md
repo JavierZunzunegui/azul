@@ -8,7 +8,7 @@ Introduced by the Moors, azulejos (originally white and blue ceramic tiles) were
 
 ## Game Setup
 
-1. Give each player a **player board (A)**. Flip your board to the side with the colored wall. (See Variant Play to play with the gray side of the player board). Each player must use the same side.
+1. Give each player a **player board (A)** with the colored wall facing up. Each player must use the same side.
 
 2. Take 1 **scoring marker (B)** and place it on space "0" of your score track.
 
@@ -157,16 +157,6 @@ Once the game has ended, score additional points if you have achieved the follow
 The player with the most points on their score track wins the game.
 
 In the case of a tie, the tied player with more complete horizontal lines wins the game. If that does not break the tie, the victory is shared.
-
----
-
-## Variant Play
-
-For a slightly different game, use the **gray side** of the player boards.
-
-Rules are exactly the same as in the normal game, except that when you move a tile from a pattern line to the wall, you may place it on **any space** of its corresponding wall line.
-
-However, as the game progresses, in each of the 5 vertical lines of your wall, **no color may appear more than once**.
 
 ---
 

@@ -20,9 +20,6 @@ from azul.game.constants import (
 class PlayerBoard:
     """Manages a single player's board state."""
 
-    # Board configuration
-    use_gray_variant: bool
-
     # Pattern lines: list of (color, count) for each line
     pattern_lines: List[Tuple[TileColor, int] | None]
 
@@ -38,15 +35,8 @@ class PlayerBoard:
     # Score
     score: int
 
-    def __init__(self, use_gray_variant: bool = False) -> None:
-        """
-        Initialize player board.
-
-        Args:
-            use_gray_variant: If True, use gray variant rules (flexible wall placement)
-        """
-        self.use_gray_variant = use_gray_variant
-
+    def __init__(self) -> None:
+        """Initialize player board."""
         # Pattern lines: list of (color, count) for each line
         # None if line is empty, otherwise (TileColor, int)
         self.pattern_lines: List[Tuple[TileColor, int] | None] = [None] * 5
@@ -157,27 +147,12 @@ class PlayerBoard:
         Returns:
             (row, col) tuple or None if invalid
         """
-        if self.use_gray_variant:
-            # Gray variant: can place anywhere in row, but not duplicate color in column
-            # For simplicity, we'll find first available column for this color
-            # This is a simplified implementation - full variant allows choice
-            row = line_idx
-            for col in range(WALL_SIZE):
-                if not self.wall[row, col]:
-                    # Check if this color already exists in this column
-                    color_in_col = any(
-                        self.wall_colors[r, col] == color for r in range(WALL_SIZE)
-                    )
-                    if not color_in_col:
-                        return (row, col)
-            return None
-        else:
-            # Colored variant: fixed positions from WALL_PATTERN
-            row = line_idx
-            for col in range(WALL_SIZE):
-                if WALL_PATTERN[row][col] == color:
-                    return (row, col)
-            return None
+        # Standard variant: fixed positions from WALL_PATTERN
+        row = line_idx
+        for col in range(WALL_SIZE):
+            if WALL_PATTERN[row][col] == color:
+                return (row, col)
+        return None
 
     def move_to_wall(self, line_idx: int) -> Tuple[int, int, int]:
         """

@@ -55,14 +55,6 @@ class TestPlayerBoard:
 
         assert board.score == 0
 
-    def test_gray_variant_flag_stored(self):
-        """Verify use_gray_variant flag is preserved."""
-        board_standard = PlayerBoard(use_gray_variant=False)
-        board_gray = PlayerBoard(use_gray_variant=True)
-
-        assert board_standard.use_gray_variant is False
-        assert board_gray.use_gray_variant is True
-
     # ===== Pattern Line Placement Validation Tests =====
 
     def test_can_place_valid_color_in_empty_line(self):
@@ -164,9 +156,9 @@ class TestPlayerBoard:
         result = board.can_place_in_pattern_line(TileColor.BLACK, 2)
         assert result is False  # Line is full, cannot place
 
-    def test_validates_against_standard_wall_pattern(self):
-        """Verify validates against WALL_PATTERN in standard variant."""
-        board = PlayerBoard(use_gray_variant=False)
+    def test_validates_against_wall_pattern(self):
+        """Verify validates against WALL_PATTERN."""
+        board = PlayerBoard()
 
         # According to WALL_PATTERN[0], BLUE is at column 0
         # So BLUE should be valid for line 0
@@ -362,9 +354,9 @@ class TestPlayerBoard:
 
     # ===== Wall Position Finding Tests =====
 
-    def test_finds_correct_position_standard(self):
+    def test_finds_correct_position(self):
         """Verify finds correct position using WALL_PATTERN."""
-        board = PlayerBoard(use_gray_variant=False)
+        board = PlayerBoard()
 
         # BLUE in line 0 goes to column 0 (WALL_PATTERN[0][0] = BLUE)
         pos = board.get_wall_position_for_color(0, TileColor.BLUE)
@@ -383,71 +375,22 @@ class TestPlayerBoard:
         (3, TileColor.RED, 0),
         (4, TileColor.YELLOW, 0),
     ])
-    def test_each_color_each_row_standard(self, line_idx, color, expected_col):
-        """Verify each color maps to correct column in standard variant."""
-        board = PlayerBoard(use_gray_variant=False)
+    def test_each_color_each_row(self, line_idx, color, expected_col):
+        """Verify each color maps to correct column."""
+        board = PlayerBoard()
 
         pos = board.get_wall_position_for_color(line_idx, color)
         assert pos == (line_idx, expected_col)
 
     def test_respects_wall_pattern(self):
         """Verify positions match constants.WALL_PATTERN exactly."""
-        board = PlayerBoard(use_gray_variant=False)
+        board = PlayerBoard()
 
         for row in range(WALL_SIZE):
             for col in range(WALL_SIZE):
                 expected_color = WALL_PATTERN[row][col]
                 pos = board.get_wall_position_for_color(row, expected_color)
                 assert pos == (row, col)
-
-    def test_finds_first_available_column_gray(self):
-        """Verify gray variant finds leftmost available column."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Empty wall - should return column 0
-        pos = board.get_wall_position_for_color(0, TileColor.BLUE)
-        assert pos == (0, 0)
-
-    def test_avoids_duplicate_color_in_column_gray(self):
-        """Verify gray variant avoids columns with same color."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Place BLUE in row 0, column 0
-        board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
-
-        # Trying to place BLUE in row 1 should skip column 0
-        pos = board.get_wall_position_for_color(1, TileColor.BLUE)
-        assert pos == (1, 1)  # Column 1, not 0
-
-    def test_returns_none_no_valid_position_gray(self):
-        """Verify returns None when no valid position in gray variant."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Fill entire row 0
-        for col in range(WALL_SIZE):
-            board.wall[0, col] = True
-            board.wall_colors[0, col] = TileColor.BLUE
-
-        # No position available in row 0
-        pos = board.get_wall_position_for_color(0, TileColor.RED)
-        assert pos is None
-
-    def test_handles_partially_filled_wall_gray(self):
-        """Verify works correctly with partially filled wall in gray variant."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Place tiles in row 0: columns 0, 2, 4
-        board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.RED
-        board.wall[0, 2] = True
-        board.wall_colors[0, 2] = TileColor.BLUE
-        board.wall[0, 4] = True
-        board.wall_colors[0, 4] = TileColor.YELLOW
-
-        # Should find column 1 (first empty)
-        pos = board.get_wall_position_for_color(0, TileColor.BLACK)
-        assert pos == (0, 1)
 
     # ===== Wall Tiling and Scoring Tests =====
 
@@ -1241,99 +1184,7 @@ class TestPlayerBoard:
         # 10 + 7 - 3 + 5 = 19
         assert board.score == 19
 
-    # ===== Gray Variant Tests =====
-
-    def test_gray_variant_flexible_placement(self):
-        """Verify gray variant allows flexible tile placement."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Should be able to place any color in any row
-        pos = board.get_wall_position_for_color(0, TileColor.RED)
-        assert pos is not None
-        assert pos[0] == 0  # Row is correct
-
-    def test_gray_variant_respects_column_uniqueness(self):
-        """Verify gray variant ensures no duplicate color in column."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Place BLUE at [0, 1]
-        board.wall[0, 1] = True
-        board.wall_colors[0, 1] = TileColor.BLUE
-
-        # Try to place BLUE in row 1 - should avoid column 1
-        pos = board.get_wall_position_for_color(1, TileColor.BLUE)
-        assert pos is not None
-        assert pos[1] != 1  # Should not be column 1
-
-    def test_gray_variant_handles_full_rows(self):
-        """Verify gray variant works when row is filling up."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Fill row 0 with 4 different colors in columns 0-3
-        colors = [TileColor.BLUE, TileColor.RED, TileColor.YELLOW, TileColor.BLACK]
-        for col, color in enumerate(colors):
-            board.wall[0, col] = True
-            board.wall_colors[0, col] = color
-
-        # Should still find position in column 4
-        pos = board.get_wall_position_for_color(0, TileColor.WHITE)
-        assert pos == (0, 4)
-
-    def test_standard_variant_uses_pattern(self):
-        """Verify standard variant uses fixed WALL_PATTERN."""
-        board = PlayerBoard(use_gray_variant=False)
-
-        # BLUE in row 0 must go to specific column (0)
-        pos = board.get_wall_position_for_color(0, TileColor.BLUE)
-        assert pos == (0, 0)  # Fixed position from WALL_PATTERN
-
-    def test_gray_variant_flag_affects_placement(self):
-        """Verify gray_variant flag changes placement behavior."""
-        board_standard = PlayerBoard(use_gray_variant=False)
-        board_gray = PlayerBoard(use_gray_variant=True)
-
-        # Standard: BLUE in row 0 goes to column 0
-        pos_standard = board_standard.get_wall_position_for_color(0, TileColor.BLUE)
-        assert pos_standard == (0, 0)
-
-        # Gray: BLUE in row 0 can go to column 0 (first available)
-        pos_gray = board_gray.get_wall_position_for_color(0, TileColor.BLUE)
-        assert pos_gray == (0, 0)
-
-        # But behavior differs when columns are occupied
-        board_gray.wall[0, 0] = True
-        board_gray.wall_colors[0, 0] = TileColor.RED
-
-        # Gray variant will choose next available column
-        pos_gray_2 = board_gray.get_wall_position_for_color(0, TileColor.YELLOW)
-        assert pos_gray_2 == (0, 1)
-
     # ===== Edge Cases and Coverage Tests =====
-
-    def test_cannot_place_when_no_valid_wall_position_gray(self):
-        """Verify can_place returns False when no valid wall position in gray variant."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Fill row 0 completely
-        for col in range(WALL_SIZE):
-            board.wall[0, col] = True
-
-        # Cannot place any more tiles in row 0 (no valid position)
-        result = board.can_place_in_pattern_line(TileColor.BLUE, 0)
-        assert result is False
-
-    def test_cannot_place_when_color_in_all_columns_gray(self):
-        """Verify gray variant rejects color when it's in all columns."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Place BLUE in all 5 columns (different rows)
-        for col in range(WALL_SIZE):
-            board.wall[col, col] = True
-            board.wall_colors[col, col] = TileColor.BLUE
-
-        # Cannot place BLUE in row 0 anymore (all columns have BLUE)
-        result = board.can_place_in_pattern_line(TileColor.BLUE, 0)
-        assert result is False
 
     def test_str_representation(self):
         """Verify __str__() produces readable output."""
@@ -1356,19 +1207,3 @@ class TestPlayerBoard:
         assert "Floor:" in result
         assert "B" in result  # BLUE tile on wall
         assert "." in result  # Empty wall positions
-
-    def test_move_to_wall_raises_error_when_no_wall_position(self):
-        """Verify move_to_wall raises error when wall position cannot be found."""
-        board = PlayerBoard(use_gray_variant=True)
-
-        # Create invalid state: complete pattern line but all wall positions blocked
-        board.pattern_lines[0] = (TileColor.BLUE, 1)
-
-        # Block all columns for row 0 AND place BLUE in all columns
-        for col in range(WALL_SIZE):
-            board.wall[0, col] = True
-            board.wall_colors[0, col] = TileColor.BLUE
-
-        # Now BLUE has no valid position in row 0
-        with pytest.raises(ValueError, match="Cannot find wall position"):
-            board.move_to_wall(0)
