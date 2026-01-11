@@ -231,10 +231,9 @@ class TestGameState:
         """Verify uses can_place_in_pattern_line for validation."""
         game = GameState(num_players=2, seed=42)
 
-        # Place a tile on wall to block a color
+        # Place a tile on wall to block a color (BLUE at [0,0] per WALL_PATTERN)
         board = game.player_boards[0]
         board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
 
         actions = game.get_legal_actions()
 
@@ -253,7 +252,6 @@ class TestGameState:
         # Block BLUE on wall for line 0
         board = game.player_boards[0]
         board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
 
         actions = game.get_legal_actions()
 

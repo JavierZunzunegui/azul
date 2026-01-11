@@ -33,15 +33,6 @@ class TestPlayerBoard:
         assert board.wall.shape == (WALL_SIZE, WALL_SIZE)
         assert not board.wall.any()  # All values are False
 
-    def test_wall_colors_initializes_empty(self):
-        """Verify 5x5 wall_colors initializes with all None."""
-        board = PlayerBoard()
-
-        assert board.wall_colors.shape == (WALL_SIZE, WALL_SIZE)
-        for row in range(WALL_SIZE):
-            for col in range(WALL_SIZE):
-                assert board.wall_colors[row, col] is None
-
     def test_floor_line_initializes_empty(self):
         """Verify floor line initializes as empty list."""
         board = PlayerBoard()
@@ -69,9 +60,8 @@ class TestPlayerBoard:
         """Verify cannot place color when it's already on wall in that row."""
         board = PlayerBoard()
 
-        # Place BLUE on wall in row 0
+        # Place BLUE on wall in row 0 (WALL_PATTERN[0][0] = BLUE)
         board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
 
         # Should not be able to place BLUE in line 0 anymore
         result = board.can_place_in_pattern_line(TileColor.BLUE, 0)
@@ -418,14 +408,16 @@ class TestPlayerBoard:
         assert board.wall[row, col] == True
 
     def test_records_color_in_wall_colors(self):
-        """Verify color is tracked in wall_colors array."""
+        """Verify color is tracked on the wall."""
         board = PlayerBoard()
 
         board.pattern_lines[2] = (TileColor.BLACK, 3)
 
         row, col, points = board.move_to_wall(2)
 
-        assert board.wall_colors[row, col] == TileColor.BLACK
+        # Verify tile is placed on wall and color matches wall pattern
+        assert board.wall[row, col] == True
+        assert WALL_PATTERN[row][col] == TileColor.BLACK
 
     def test_returns_row_col_position(self):
         """Verify correct row and column are returned."""
@@ -464,9 +456,8 @@ class TestPlayerBoard:
         """Verify horizontal run of 2 tiles scores 2 points."""
         board = PlayerBoard()
 
-        # Place first tile manually at [0, 1]
+        # Place first tile manually at [0, 1] (YELLOW in wall pattern)
         board.wall[0, 1] = True
-        board.wall_colors[0, 1] = TileColor.YELLOW
 
         # Place BLUE at [0, 0] - adjacent horizontally
         board.pattern_lines[0] = (TileColor.BLUE, 1)
@@ -479,11 +470,9 @@ class TestPlayerBoard:
         """Verify horizontal run of 3 tiles scores 3 points."""
         board = PlayerBoard()
 
-        # Place tiles at [0, 0] and [0, 2]
+        # Place tiles at [0, 0] and [0, 2] (BLUE and RED in wall pattern)
         board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
         board.wall[0, 2] = True
-        board.wall_colors[0, 2] = TileColor.RED
 
         # Place YELLOW at [0, 1] - fills the middle
         board.pattern_lines[0] = (TileColor.YELLOW, 1)
@@ -499,9 +488,7 @@ class TestPlayerBoard:
 
         # Fill row 2 except column 0
         for col in range(1, 5):
-            color = WALL_PATTERN[2][col]
             board.wall[2, col] = True
-            board.wall_colors[2, col] = color
 
         # Place BLACK at [2, 0] to complete row
         board.pattern_lines[2] = (TileColor.BLACK, 3)
@@ -514,9 +501,8 @@ class TestPlayerBoard:
         """Verify vertical run of 2 tiles scores 2 points."""
         board = PlayerBoard()
 
-        # Place tile at [1, 0]
+        # Place tile at [1, 0] (WHITE in wall pattern)
         board.wall[1, 0] = True
-        board.wall_colors[1, 0] = TileColor.WHITE
 
         # Place BLUE at [0, 0] - adjacent vertically
         board.pattern_lines[0] = (TileColor.BLUE, 1)
@@ -529,11 +515,9 @@ class TestPlayerBoard:
         """Verify vertical run of 3 tiles scores 3 points."""
         board = PlayerBoard()
 
-        # Place BLUE at [0, 0] and [2, 0]
+        # Place BLUE at [0, 0] and BLACK at [2, 0] (per wall pattern)
         board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
         board.wall[2, 0] = True
-        board.wall_colors[2, 0] = TileColor.BLACK
 
         # Place WHITE at [1, 0] - fills the middle
         board.pattern_lines[1] = (TileColor.WHITE, 2)
@@ -546,15 +530,11 @@ class TestPlayerBoard:
         """Verify vertical run of 5 tiles (full column) scores 5 points."""
         board = PlayerBoard()
 
-        # Fill column 0 except row 3
+        # Fill column 0 except row 3 (colors per wall pattern)
         board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
         board.wall[1, 0] = True
-        board.wall_colors[1, 0] = TileColor.WHITE
         board.wall[2, 0] = True
-        board.wall_colors[2, 0] = TileColor.BLACK
         board.wall[4, 0] = True
-        board.wall_colors[4, 0] = TileColor.YELLOW
 
         # Place RED at [3, 0] to complete column
         board.pattern_lines[3] = (TileColor.RED, 4)
@@ -571,9 +551,7 @@ class TestPlayerBoard:
         # Horizontal: [0, 0], [0, 1]
         # Vertical: [0, 0], [1, 0]
         board.wall[0, 1] = True
-        board.wall_colors[0, 1] = TileColor.YELLOW
         board.wall[1, 0] = True
-        board.wall_colors[1, 0] = TileColor.WHITE
 
         # Place BLUE at [0, 0] - corner of L
         board.pattern_lines[0] = (TileColor.BLUE, 1)
@@ -591,11 +569,8 @@ class TestPlayerBoard:
         # Horizontal: [1, 0], [1, 1], [1, 2]
         # Vertical: [0, 1], [1, 1]
         board.wall[1, 0] = True
-        board.wall_colors[1, 0] = TileColor.WHITE
         board.wall[1, 2] = True
-        board.wall_colors[1, 2] = TileColor.YELLOW
         board.wall[0, 1] = True
-        board.wall_colors[0, 1] = TileColor.YELLOW
 
         # Place BLUE at [1, 1] - corner
         board.pattern_lines[1] = (TileColor.BLUE, 2)
@@ -613,13 +588,9 @@ class TestPlayerBoard:
         # Horizontal: [2, 1], [2, 2], [2, 3]
         # Vertical: [1, 2], [2, 2], [3, 2]
         board.wall[2, 1] = True
-        board.wall_colors[2, 1] = TileColor.WHITE
         board.wall[2, 3] = True
-        board.wall_colors[2, 3] = TileColor.YELLOW
         board.wall[1, 2] = True
-        board.wall_colors[1, 2] = TileColor.YELLOW
         board.wall[3, 2] = True
-        board.wall_colors[3, 2] = TileColor.BLUE
 
         # Place BLUE at [2, 2] - center of cross
         board.pattern_lines[2] = (TileColor.BLUE, 3)
@@ -949,10 +920,9 @@ class TestPlayerBoard:
         """Verify one complete row gives +2 points."""
         board = PlayerBoard()
 
-        # Complete row 0
+        # Complete row 0 (colors determined by WALL_PATTERN)
         for col in range(WALL_SIZE):
             board.wall[0, col] = True
-            board.wall_colors[0, col] = WALL_PATTERN[0][col]
 
         bonus = board.calculate_end_game_bonus()
 
@@ -972,7 +942,6 @@ class TestPlayerBoard:
         for row in range(num_rows):
             for col in range(WALL_SIZE):
                 board.wall[row, col] = True
-                board.wall_colors[row, col] = WALL_PATTERN[row][col]
 
         bonus = board.calculate_end_game_bonus()
 
@@ -998,7 +967,6 @@ class TestPlayerBoard:
         # Complete column 0
         for row in range(WALL_SIZE):
             board.wall[row, 0] = True
-            board.wall_colors[row, 0] = WALL_PATTERN[row][0]
 
         bonus = board.calculate_end_game_bonus()
 
@@ -1018,7 +986,6 @@ class TestPlayerBoard:
         for col in range(num_cols):
             for row in range(WALL_SIZE):
                 board.wall[row, col] = True
-                board.wall_colors[row, col] = WALL_PATTERN[row][col]
 
         bonus = board.calculate_end_game_bonus()
 
@@ -1030,11 +997,10 @@ class TestPlayerBoard:
         """Verify no complete color sets gives 0 bonus."""
         board = PlayerBoard()
 
-        # Add 4 BLUE tiles (not complete)
+        # Add 4 BLUE tiles (not complete) - positions where BLUE appears in wall pattern
         positions = [(0, 0), (1, 1), (2, 2), (3, 3)]
         for row, col in positions:
             board.wall[row, col] = True
-            board.wall_colors[row, col] = TileColor.BLUE
 
         bonus = board.calculate_end_game_bonus()
 
@@ -1049,7 +1015,6 @@ class TestPlayerBoard:
             for col in range(WALL_SIZE):
                 if WALL_PATTERN[row][col] == TileColor.BLUE:
                     board.wall[row, col] = True
-                    board.wall_colors[row, col] = TileColor.BLUE
 
         bonus = board.calculate_end_game_bonus()
 
@@ -1073,7 +1038,6 @@ class TestPlayerBoard:
                 for col in range(WALL_SIZE):
                     if WALL_PATTERN[row][col] == color:
                         board.wall[row, col] = True
-                        board.wall_colors[row, col] = color
 
         bonus = board.calculate_end_game_bonus()
 
@@ -1085,13 +1049,12 @@ class TestPlayerBoard:
         """Verify 4/5 tiles of a color doesn't count."""
         board = PlayerBoard()
 
-        # Place only 4 BLUE tiles
+        # Place only 4 BLUE tiles (positions where BLUE appears in wall pattern)
         count = 0
         for row in range(WALL_SIZE):
             for col in range(WALL_SIZE):
                 if WALL_PATTERN[row][col] == TileColor.BLUE and count < 4:
                     board.wall[row, col] = True
-                    board.wall_colors[row, col] = TileColor.BLUE
                     count += 1
 
         bonus = board.calculate_end_game_bonus()
@@ -1106,19 +1069,16 @@ class TestPlayerBoard:
         # Complete first row
         for col in range(WALL_SIZE):
             board.wall[0, col] = True
-            board.wall_colors[0, col] = WALL_PATTERN[0][col]
 
         # Complete first column (adds more tiles)
         for row in range(WALL_SIZE):
             board.wall[row, 0] = True
-            board.wall_colors[row, 0] = WALL_PATTERN[row][0]
 
-        # Complete BLUE color (requires filling specific positions)
+        # Complete BLUE color (requires filling specific positions in wall pattern)
         for row in range(WALL_SIZE):
             for col in range(WALL_SIZE):
                 if WALL_PATTERN[row][col] == TileColor.BLUE:
                     board.wall[row, col] = True
-                    board.wall_colors[row, col] = TileColor.BLUE
 
         bonus = board.calculate_end_game_bonus()
 
@@ -1130,11 +1090,10 @@ class TestPlayerBoard:
         """Verify full wall gives maximum bonus of 95 points."""
         board = PlayerBoard()
 
-        # Fill entire wall according to WALL_PATTERN
+        # Fill entire wall (colors are determined by WALL_PATTERN)
         for row in range(WALL_SIZE):
             for col in range(WALL_SIZE):
                 board.wall[row, col] = True
-                board.wall_colors[row, col] = WALL_PATTERN[row][col]
 
         bonus = board.calculate_end_game_bonus()
 
@@ -1194,8 +1153,7 @@ class TestPlayerBoard:
         board.score = 15
         board.pattern_lines[0] = (TileColor.BLUE, 1)
         board.pattern_lines[2] = (TileColor.RED, 2)
-        board.wall[0, 0] = True
-        board.wall_colors[0, 0] = TileColor.BLUE
+        board.wall[0, 0] = True  # BLUE at position [0,0] per WALL_PATTERN
         board.add_to_floor([TileColor.YELLOW, TileColor.BLACK])
 
         result = str(board)
