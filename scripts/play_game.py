@@ -13,9 +13,16 @@ from azul.game.constants import GamePhase
 from azul.agents.base_agent import BaseAgent
 from azul.agents.random_agent import RandomAgent
 from azul.agents.human_agent import HumanAgent
+from azul.utils.game_recorder import GameRecorder
 
 
-def play_game(num_players: int = 2, seed: int | None = None, verbose: bool = True, human_player: int | None = None):
+def play_game(
+    num_players: int = 2,
+    seed: int | None = None,
+    verbose: bool = True,
+    human_player: int | None = None,
+    recorder: GameRecorder | None = None
+):
     """
     Play a game of Azul.
 
@@ -24,6 +31,7 @@ def play_game(num_players: int = 2, seed: int | None = None, verbose: bool = Tru
         seed: Random seed for reproducibility
         verbose: Print game progress
         human_player: Player ID for human player (0-based), None for all AI
+        recorder: Optional GameRecorder for recording games
 
     Returns:
         Tuple of (winners, final_scores)
@@ -38,6 +46,11 @@ def play_game(num_players: int = 2, seed: int | None = None, verbose: bool = Tru
             agents.append(HumanAgent(i))
         else:
             agents.append(RandomAgent(i, seed=seed + i if seed else None))
+
+    # Start recording if recorder provided
+    game_id = None
+    if recorder is not None:
+        game_id = recorder.start_game(num_players, seed)
 
     if verbose:
         print(f"Starting Azul game with {num_players} players")
@@ -91,6 +104,19 @@ def play_game(num_players: int = 2, seed: int | None = None, verbose: bool = Tru
                 print(f"\nTurn {turn_count + 1}: Player {state.current_player}")
                 print(f"  Action: Take {action.tile_color}({tile_count}) from {source} to {target}")
 
+            # Record turn before applying action
+            if recorder is not None and game_id is not None:
+                recorder.record_turn(
+                    game_id=game_id,
+                    turn_number=turn_count,
+                    round_number=state.round_number,
+                    player_id=state.current_player,
+                    agent_type=agent.agent_type,
+                    action=action,
+                    legal_actions=legal_actions,
+                    num_factories=state.num_factories
+                )
+
             # Apply action
             state.apply_action(action)
             turn_count += 1
@@ -98,6 +124,16 @@ def play_game(num_players: int = 2, seed: int | None = None, verbose: bool = Tru
     # Game over
     winners = state.get_winners()
     final_scores = [board.score for board in state.player_boards]
+
+    # Finalize recording
+    if recorder is not None and game_id is not None:
+        recorder.end_game(
+            game_id=game_id,
+            num_turns=turn_count,
+            num_rounds=state.round_number,
+            winners=winners,
+            final_scores=final_scores
+        )
 
     if verbose:
         print("\n" + "=" * 60)
@@ -156,6 +192,11 @@ def main():
         metavar="PLAYER_ID",
         help="Player ID for human player (0-based), other players will be AI"
     )
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="Record game(s) to database for training data"
+    )
 
     args = parser.parse_args()
 
@@ -163,32 +204,46 @@ def main():
     if args.human is not None and (args.human < 0 or args.human >= args.players):
         parser.error(f"--human must be between 0 and {args.players - 1}")
 
-    if args.games == 1:
-        play_game(args.players, args.seed, not args.quiet, args.human)
-    else:
-        # Play multiple games and collect statistics
-        print(f"Playing {args.games} games with {args.players} players...")
-        wins = [0] * args.players
-        total_scores = [0] * args.players
+    # Create recorder if requested
+    recorder = GameRecorder() if args.record else None
 
-        for game_num in range(args.games):
-            seed = args.seed + game_num if args.seed else None
-            winners, scores = play_game(args.players, seed, verbose=False, human_player=args.human)
+    try:
+        if args.games == 1:
+            play_game(args.players, args.seed, not args.quiet, args.human, recorder)
+            if args.record:
+                print(f"\nGame recorded to database ({recorder.get_game_count()} total games)")
+        else:
+            # Play multiple games and collect statistics
+            print(f"Playing {args.games} games with {args.players} players...")
+            wins = [0] * args.players
+            total_scores = [0] * args.players
 
-            for winner in winners:
-                wins[winner] += 1 / len(winners)  # Split win credit for ties
+            for game_num in range(args.games):
+                seed = args.seed + game_num if args.seed else None
+                winners, scores = play_game(
+                    args.players, seed, verbose=False, human_player=args.human, recorder=recorder
+                )
 
-            for i, score in enumerate(scores):
-                total_scores[i] += score
+                for winner in winners:
+                    wins[winner] += 1 / len(winners)  # Split win credit for ties
 
-        print("\n" + "=" * 60)
-        print(f"Statistics over {args.games} games:")
-        print(f"{'Player':<10} {'Wins':<10} {'Win Rate':<12} {'Avg Score':<12}")
-        print("-" * 60)
-        for i in range(args.players):
-            win_rate = wins[i] / args.games * 100
-            avg_score = total_scores[i] / args.games
-            print(f"Player {i:<3} {wins[i]:<10.1f} {win_rate:<11.1f}% {avg_score:<11.1f}")
+                for i, score in enumerate(scores):
+                    total_scores[i] += score
+
+            print("\n" + "=" * 60)
+            print(f"Statistics over {args.games} games:")
+            print(f"{'Player':<10} {'Wins':<10} {'Win Rate':<12} {'Avg Score':<12}")
+            print("-" * 60)
+            for i in range(args.players):
+                win_rate = wins[i] / args.games * 100
+                avg_score = total_scores[i] / args.games
+                print(f"Player {i:<3} {wins[i]:<10.1f} {win_rate:<11.1f}% {avg_score:<11.1f}")
+
+            if args.record:
+                print(f"\n{args.games} games recorded to database ({recorder.get_game_count()} total games)")
+    finally:
+        if recorder is not None:
+            recorder.close()
 
 
 if __name__ == "__main__":

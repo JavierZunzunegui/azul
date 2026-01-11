@@ -59,3 +59,203 @@ mypy azul/
 python scripts/play_game.py --players 3
 python scripts/play_game.py --players 4
 ```
+
+## Game Recording & Database
+
+The project includes a SQLite-based game recording system for collecting training data and analyzing gameplay.
+
+### Recording Games
+
+Use the `--record` flag to save games to the database:
+
+```bash
+# Record a single game
+python scripts/play_game.py --record
+
+# Record with specific seed for reproducibility
+python scripts/play_game.py --record --seed 42
+
+# Record multiple games for training data
+python scripts/play_game.py --record --games 100 --quiet
+
+# Record with 3 players
+python scripts/play_game.py --record --players 3 --games 50 --quiet
+```
+
+The database is automatically created at `data/games.db` (gitignored).
+
+### Database Structure
+
+**Tables:**
+- `games`: Game metadata (num_players, seed, winners, final_scores, timestamps)
+- `turns`: Turn-by-turn data (state, action_index, legal_mask, player_id, agent_type)
+
+**Recorded Data Per Turn:**
+- Action taken (as discrete index)
+- Legal action mask (binary array of valid actions)
+- Player ID and agent type
+- Round and turn numbers
+- Optional state snapshot (for debugging)
+
+### Querying the Database
+
+#### Quick Statistics
+
+```python
+from azul.utils import GameRecorder
+
+recorder = GameRecorder()
+
+# Get counts
+print(f"Total games: {recorder.get_game_count()}")
+print(f"Total turns: {recorder.get_turn_count()}")
+
+# Get recent games
+recent = recorder.get_recent_games(limit=10)
+for game in recent:
+    print(f"Game {game['game_id']}: {game['num_players']} players, "
+          f"{game['num_turns']} turns, scores={game['final_scores']}")
+
+recorder.close()
+```
+
+#### Retrieve Complete Game
+
+```python
+from azul.utils import GameRecorder
+
+recorder = GameRecorder()
+
+# Get a specific game with all turns
+game = recorder.get_game(game_id=1)
+
+print(f"Game {game['game_id']}:")
+print(f"  Players: {game['num_players']}")
+print(f"  Seed: {game['seed']}")
+print(f"  Rounds: {game['num_rounds']}")
+print(f"  Turns: {game['num_turns']}")
+print(f"  Winners: {game['winners']}")
+print(f"  Final Scores: {game['final_scores']}")
+print(f"  Created: {game['created_at']}")
+
+# Access turn data
+for turn in game['turns']:
+    print(f"Turn {turn['turn_number']}: "
+          f"Player {turn['player_id']} ({turn['agent_type']}) "
+          f"action_index={turn['action_index']}")
+
+    # Legal action mask is a list of 0s and 1s
+    legal_count = sum(turn['legal_mask'])
+    print(f"  Legal actions available: {legal_count}")
+
+recorder.close()
+```
+
+#### Context Manager Usage
+
+```python
+from azul.utils import GameRecorder
+
+# Automatically closes connection
+with GameRecorder() as recorder:
+    games = recorder.get_recent_games(5)
+    for game in games:
+        print(f"Game {game['game_id']}: {game['final_scores']}")
+```
+
+#### Direct SQLite Queries
+
+```python
+import sqlite3
+
+conn = sqlite3.connect('data/games.db')
+cursor = conn.cursor()
+
+# Get average game length
+cursor.execute("""
+    SELECT AVG(num_turns), AVG(num_rounds)
+    FROM games
+""")
+avg_turns, avg_rounds = cursor.fetchone()
+print(f"Average: {avg_turns:.1f} turns, {avg_rounds:.1f} rounds")
+
+# Get win rates by player position
+cursor.execute("""
+    SELECT
+        json_extract(winners, '$[0]') as winner_pos,
+        COUNT(*) as wins
+    FROM games
+    WHERE json_array_length(winners) = 1
+    GROUP BY winner_pos
+    ORDER BY winner_pos
+""")
+for row in cursor.fetchall():
+    print(f"Player {row[0]}: {row[1]} wins")
+
+# Get agent performance
+cursor.execute("""
+    SELECT agent_type, COUNT(*) as turn_count
+    FROM turns
+    GROUP BY agent_type
+""")
+for row in cursor.fetchall():
+    print(f"{row[0]}: {row[1]} turns played")
+
+conn.close()
+```
+
+### Training Data Usage
+
+The recorded games are designed for RL training:
+
+```python
+from azul.utils import GameRecorder
+from azul.game.action import Action
+
+# Load games for training
+recorder = GameRecorder()
+
+# Get multiple games
+for game_id in range(1, 101):  # First 100 games
+    game = recorder.get_game(game_id)
+    if game is None:
+        break
+
+    num_factories = 5 + (game['num_players'] - 2) * 2
+
+    for turn in game['turns']:
+        # Extract training data
+        action_index = turn['action_index']
+        legal_mask = turn['legal_mask']
+        player_id = turn['player_id']
+
+        # Convert action index back to Action object if needed
+        action = Action.from_index(action_index, num_factories)
+
+        # Use for training...
+        # (observation, action, legal_mask, reward, next_observation)
+
+recorder.close()
+```
+
+### Database Management
+
+```bash
+# View database file size
+ls -lh data/games.db
+
+# Backup database
+cp data/games.db data/games_backup.db
+
+# Clear database (start fresh)
+rm data/games.db
+# Will be recreated automatically on next recording
+```
+
+### Performance Notes
+
+- Database writes are synchronous (committed immediately)
+- Each turn records: action index, legal mask (~300 bytes), metadata
+- 1000 games (~70k turns) ≈ 25-35 MB database size
+- No indexes on turn data (optimized for sequential writes)
+- Use `--quiet` flag when recording many games for faster execution

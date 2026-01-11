@@ -43,6 +43,7 @@ htmlcov/
 # Project specific
 checkpoints/
 logs/
+data/
 *.pth
 *.pt
 

@@ -34,6 +34,16 @@ class BaseAgent(ABC):
             Selected action
         """
 
+    @property
+    def agent_type(self) -> str:
+        """
+        Return agent type name for recording.
+
+        Returns:
+            Class name (e.g., "RandomAgent", "HumanAgent")
+        """
+        return self.__class__.__name__
+
     def game_over(self, final_state: GameState, reward: float) -> None:
         """
         Called when game ends.
