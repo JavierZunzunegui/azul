@@ -11,6 +11,8 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
 ├── requirements.txt              # Core dependencies (numpy, pytorch)
 ├── requirements-dev.txt          # Dev dependencies (pytest, jupyter)
 ├── setup.py                      # Package installation
+├── data/                         # Game data (gitignored)
+│   └── games.db                  # SQLite database of recorded games
 ├── azul/                         # Main package
 │   ├── game/                     # Core game logic (AI-independent)
 │   │   ├── constants.py          # Tile colors, counts, board dimensions
@@ -36,7 +38,6 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
 │   ├── models/                   # Neural networks
 │   │   └── shared_network.py     # Actor-critic architecture
 │   ├── training/                 # RL training infrastructure
-│   │   ├── self_play.py          # Self-play game generation
 │   │   ├── experience_buffer.py  # Replay buffer
 │   │   ├── trainer.py            # Training orchestrator
 │   │   ├── evaluator.py          # Model evaluation
@@ -44,7 +45,8 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
 │   └── utils/                    # Shared utilities
 │       ├── logger.py             # Logging
 │       ├── device.py             # CPU/GPU/TPU management
-│       └── visualization.py      # ASCII game rendering
+│       ├── visualization.py      # ASCII game rendering
+│       └── game_recorder.py      # Game recording to SQLite
 ├── scripts/                      # Executable scripts
 │   ├── play_game.py              # Play games (human/AI)
 │   ├── train_local.py            # Local training
@@ -105,7 +107,16 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
   - (num_sources) × (5 colors) × (6 targets)
 - **Reward**: Score differential + shaped rewards for line completion, floor avoidance
 
-### 3. Neural Network
+### 3. Game Recording
+
+**GameRecorder** (`azul/utils/game_recorder.py`)
+- Record complete games from any agent type (human, random, heuristic, neural)
+- Store: (state, action, legal_mask, player_id, agent_type) for each turn
+- **Storage**: SQLite database at `data/games.db` (gitignored)
+- Integration with `scripts/play_game.py` via `--record` flag
+- Useful for: replay analysis, training data generation, debugging
+
+### 4. Neural Network
 
 **AzulNetwork** (`azul/models/shared_network.py`)
 - **Architecture**: Shared encoder + dual heads (actor-critic)
@@ -117,20 +128,16 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
 - **Value Head**: Output scalar state value
 - **Size**: ~500K-2M parameters (modest for fast training)
 
-### 4. Training Infrastructure
-
-**Self-Play Engine** (`azul/training/self_play.py`)
-- Generate games where both/all players use current model
-- Record: (state, action, legal_mask, player_id) for each turn
-- Compute returns/advantages after game ends
+### 5. Training Infrastructure
 
 **Trainer** (`azul/training/trainer.py`)
+- Loads recorded games from `data/games.db` via GameRecorder
 - **Algorithm**: Start with PPO (Proximal Policy Optimization)
   - Clipped objective for stable updates
   - GAE (Generalized Advantage Estimation)
   - Multiple epochs per batch
 - **Training Loop**:
-  1. Generate N games via self-play (~500/iteration)
+  1. Load N games from GameRecorder (~500/iteration)
   2. Compute returns and advantages
   3. Update model for K epochs
   4. Evaluate vs baselines periodically
@@ -143,7 +150,7 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
 - Colab: Google Drive mounted (`/content/drive/MyDrive/azul_checkpoints/`)
 - Resume training from checkpoint
 
-### 5. Colab Integration
+### 6. Colab Integration
 
 **Device Management** (`azul/utils/device.py`)
 ```python
@@ -179,9 +186,12 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 7. Implement Game orchestrator (factory offer → wall tiling → prepare round)
 8. Create RandomAgent
 9. Create play_game.py script with ASCII visualization
-10. **Write unit tests** (PlayerBoard, GameState, Rules, Scoring)
+10. Implement GameRecorder (SQLite-based game recording)
+11. Add `--record` flag to play_game.py script
+12. Add `data/` to .gitignore
+13. **Write unit tests** (PlayerBoard, GameState, Rules, Scoring)
 
-**Milestone**: Run complete games with 2 random agents via `python scripts/play_game.py`
+**Milestone**: Run complete games with 2 random agents via `python scripts/play_game.py --record`
 
 ### Phase 2: RL Environment
 **Goal**: Training-ready environment
@@ -199,7 +209,7 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 
 1. **Implement AzulNetwork** (encoder + policy/value heads)
 2. Implement NeuralAgent (action selection from logits)
-3. Implement SelfPlayEngine and ExperienceBuffer
+3. Implement ExperienceBuffer (uses GameRecorder for data)
 4. **Implement basic Trainer** (policy gradient)
 5. Create train_local.py script
 6. Run short training test (100-1000 iterations locally)
