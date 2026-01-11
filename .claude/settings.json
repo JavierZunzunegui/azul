@@ -14,10 +14,14 @@
       "Bash(grep:*)",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:cs.opensource.google)",
-      "WebFetch(domain:raw.githubusercontent.com)"
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(python -m mypy:*)",
+      "Bash(python -m pytest:*)"
     ],
     "deny": [
-      "Bash(sed:*)"
+      "Bash(sed:*)",
+      "Bash(pytest:*)",
+      "Bash(mypy:*)"
     ],
     "ask": []
   }
