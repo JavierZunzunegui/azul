@@ -102,6 +102,7 @@ class GameRecorder:
         )
         conn.commit()
 
+        assert cursor.lastrowid is not None, "Failed to get game_id after INSERT"
         return cursor.lastrowid
 
     def record_turn(
