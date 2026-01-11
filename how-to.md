@@ -101,22 +101,21 @@ The database is automatically created at `data/games.db` (gitignored).
 
 #### Quick Statistics
 
-```python
-from azul.utils import GameRecorder
-
-recorder = GameRecorder()
+```bash
+sqlite3 data/games.db
 
 # Get counts
-print(f"Total games: {recorder.get_game_count()}")
-print(f"Total turns: {recorder.get_turn_count()}")
+SELECT COUNT(*) as total_games FROM games;
+SELECT COUNT(*) as total_turns FROM turns;
 
 # Get recent games
-recent = recorder.get_recent_games(limit=10)
-for game in recent:
-    print(f"Game {game['game_id']}: {game['num_players']} players, "
-          f"{game['num_turns']} turns, scores={game['final_scores']}")
+SELECT game_id, num_players, num_turns, final_scores, created_at
+FROM games
+ORDER BY created_at DESC
+LIMIT 10;
 
-recorder.close()
+# Exit sqlite
+.quit
 ```
 
 #### Retrieve Complete Game
