@@ -106,20 +106,7 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 - Floor penalties based on position
 - End-game bonuses for complete lines and color sets
 
-### 2. RL Environment ❌ NOT STARTED
-
-**AzulEnv** (`azul/env/azul_env.py`) - TO BE IMPLEMENTED
-- Gym-style interface: `reset()`, `step(action)`, `get_legal_actions()`
-- **Observation Space**: Multi-part structure
-  - Factories: (num_factories, 5) one-hot per color
-  - Center: (max_size, 5) one-hot per color
-  - Player boards: pattern lines, wall, floor, score (repeated for all players)
-  - Bag state: approximate tile counts
-- **Action Space**: Discrete(~300) with legal action masking
-  - (num_sources) × (5 colors) × (6 targets)
-- **Reward**: Score differential + shaped rewards for line completion, floor avoidance
-
-### 3. Game Recording ✅ COMPLETE
+### 2. Game Recording ✅ COMPLETE
 
 **GameRecorder** (`azul/utils/game_recorder.py`) ✅
 - Record complete games from any agent type (human, random, heuristic, neural)
@@ -137,6 +124,19 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 - Validates final scores and winners
 - Detailed error reporting for debugging
 - Useful for: replay analysis, training data validation, debugging
+
+### 3. RL Environment ❌ NOT STARTED
+
+**AzulEnv** (`azul/env/azul_env.py`) - TO BE IMPLEMENTED
+- Gym-style interface: `reset()`, `step(action)`, `get_legal_actions()`
+- **Observation Space**: Multi-part structure
+  - Factories: (num_factories, 5) one-hot per color
+  - Center: (max_size, 5) one-hot per color
+  - Player boards: pattern lines, wall, floor, score (repeated for all players)
+  - Bag state: approximate tile counts
+- **Action Space**: Discrete(~300) with legal action masking
+  - (num_sources) × (5 colors) × (6 targets)
+- **Reward**: Score differential + shaped rewards for line completion, floor avoidance
 
 ### 4. Neural Network ❌ NOT STARTED
 
