@@ -52,17 +52,33 @@ class HumanAgent(BaseAgent):
         # Build lookup for valid indices
         valid_indices = {idx for idx, _ in indexed_actions}
 
-        for action_idx, action in indexed_actions:
-            # Count tiles being taken
-            if action.source_type == "factory":
-                tile_count = state.factories[action.source_id].count(action.tile_color)
-            else:  # center
-                tile_count = state.center.count(action.tile_color)
+        prev_group = None  # (source_type, source_id, color)
+        target_column = 0  # Column position where target starts
 
-            # Format action with tile count
-            source = f"factory {action.source_id}" if action.source_type == "factory" else "center"
+        for action_idx, action in indexed_actions:
+            # Determine current group (same source and color)
+            current_group = (action.source_type, action.source_id, action.tile_color)
+
+            # Format target
             target = f"line {action.target_pattern_line}" if action.target_pattern_line >= 0 else "floor"
-            print(f"  {action_idx}. Take {action.tile_color}({tile_count}) from {source} to {target}")
+
+            if current_group != prev_group:
+                # New group - print full line
+                if action.source_type == "factory":
+                    tile_count = state.factories[action.source_id].count(action.tile_color)
+                else:  # center
+                    tile_count = state.center.count(action.tile_color)
+
+                source = f"factory {action.source_id}" if action.source_type == "factory" else "center"
+                prefix = f"  {action_idx}. Take {action.tile_color}({tile_count}) from {source} to "
+                print(f"{prefix}{target}")
+                target_column = len(prefix)
+                prev_group = current_group
+            else:
+                # Same group - print abbreviated line with aligned target
+                idx_str = f"  {action_idx}."
+                padding = " " * (target_column - len(idx_str))
+                print(f"{idx_str}{padding}{target}")
 
         # Build lookup from index to action
         index_to_action = {idx: action for idx, action in indexed_actions}
