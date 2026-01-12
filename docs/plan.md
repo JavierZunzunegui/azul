@@ -6,97 +6,109 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
 
 ## Project Structure
 
+Legend: ✅ = implemented, ❌ = not yet implemented
+
 ```
 /home/javier/repos/azul/
-├── requirements.txt              # Core dependencies (numpy, pytorch)
-├── requirements-dev.txt          # Dev dependencies (pytest, jupyter)
-├── setup.py                      # Package installation
-├── data/                         # Game data (gitignored)
-│   └── games.db                  # SQLite database of recorded games
+├── requirements.txt              # ✅ Core dependencies (numpy, pytorch)
+├── requirements-dev.txt          # ✅ Dev dependencies (pytest, jupyter)
+├── pyproject.toml                # ✅ Package configuration (replaced setup.py)
+├── data/                         # ✅ Game data (gitignored)
+│   └── games.db                  # ✅ SQLite database of recorded games
 ├── azul/                         # Main package
-│   ├── game/                     # Core game logic (AI-independent)
-│   │   ├── constants.py          # Tile colors, counts, board dimensions
-│   │   ├── tile.py               # Tile enum and utilities
-│   │   ├── player_board.py       # Pattern lines, wall, floor, scoring
-│   │   ├── bag.py                # Tile bag with draw/refill
-│   │   ├── factory.py            # Factory display management
-│   │   ├── state.py              # Complete game state
-│   │   ├── action.py             # Action representation
-│   │   ├── rules.py              # Action validation, legal moves
-│   │   ├── scoring.py            # All scoring calculations
-│   │   └── game.py               # Game orchestrator (main loop)
-│   ├── env/                      # RL environment wrapper
-│   │   ├── azul_env.py           # Gym-style environment
-│   │   ├── observation.py        # State → observation conversion
-│   │   └── reward.py             # Reward shaping
+│   ├── game/                     # ✅ Core game logic (AI-independent)
+│   │   ├── constants.py          # ✅ Tile colors, counts, board dimensions, GamePhase
+│   │   ├── tile.py               # ✅ Tile enum and utilities
+│   │   ├── player_board.py       # ✅ Pattern lines, wall, floor, scoring (includes all scoring logic)
+│   │   ├── bag.py                # ✅ Tile bag with draw/refill
+│   │   ├── state.py              # ✅ Complete game state (includes rules/validation logic)
+│   │   └── action.py             # ✅ Action representation + ActionRegistry for RL
+│   ├── env/                      # ❌ RL environment wrapper (placeholder)
+│   │   ├── azul_env.py           # ❌ Gym-style environment
+│   │   ├── observation.py        # ❌ State → observation conversion
+│   │   └── reward.py             # ❌ Reward shaping
 │   ├── agents/                   # AI agents
-│   │   ├── base_agent.py         # Abstract agent interface
-│   │   ├── random_agent.py       # Random baseline
-│   │   ├── human_agent.py        # CLI human player
-│   │   ├── neural_agent.py       # NN-based agent
-│   │   └── heuristic_agent.py    # Rule-based baseline
-│   ├── models/                   # Neural networks
-│   │   └── shared_network.py     # Actor-critic architecture
-│   ├── training/                 # RL training infrastructure
-│   │   ├── experience_buffer.py  # Replay buffer
-│   │   ├── trainer.py            # Training orchestrator
-│   │   ├── evaluator.py          # Model evaluation
-│   │   └── checkpoints.py        # Save/load models
+│   │   ├── base_agent.py         # ✅ Abstract agent interface
+│   │   ├── random_agent.py       # ✅ Random baseline
+│   │   ├── human_agent.py        # ✅ CLI human player
+│   │   ├── neural_agent.py       # ❌ NN-based agent
+│   │   └── heuristic_agent.py    # ❌ Rule-based baseline
+│   ├── models/                   # ❌ Neural networks (placeholder)
+│   │   └── shared_network.py     # ❌ Actor-critic architecture
+│   ├── training/                 # ❌ RL training infrastructure (placeholder)
+│   │   ├── experience_buffer.py  # ❌ Replay buffer
+│   │   ├── trainer.py            # ❌ Training orchestrator
+│   │   ├── evaluator.py          # ❌ Model evaluation
+│   │   └── checkpoints.py        # ❌ Save/load models
 │   └── utils/                    # Shared utilities
-│       ├── logger.py             # Logging
-│       ├── device.py             # CPU/GPU/TPU management
-│       ├── visualization.py      # ASCII game rendering
-│       └── game_recorder.py      # Game recording to SQLite
+│       ├── game_recorder.py      # ✅ Game recording to SQLite
+│       ├── game_replayer.py      # ✅ Deterministic game replay and validation
+│       ├── schema.sql            # ✅ Database schema (games, turns, round_setups)
+│       ├── logger.py             # ❌ Logging
+│       ├── device.py             # ❌ CPU/GPU/TPU management
+│       └── visualization.py      # ❌ ASCII game rendering (embedded in play_game.py)
 ├── scripts/                      # Executable scripts
-│   ├── play_game.py              # Play games (human/AI)
-│   ├── train_local.py            # Local training
-│   └── evaluate.py               # Model evaluation
-├── notebooks/                    # Jupyter notebooks
-│   └── colab_train.ipynb         # Colab training notebook
-├── tests/                        # Unit tests
-│   ├── test_game/                # Game logic tests
-│   └── test_env/                 # Environment tests
-├── configs/                      # Config files
-│   └── training_config.yaml      # Training hyperparameters
-└── checkpoints/                  # Saved models (gitignored)
+│   ├── play_game.py              # ✅ Play games (human/AI) with ASCII visualization
+│   ├── replay_game.py            # ✅ Replay recorded games with validation
+│   ├── train_local.py            # ❌ Local training
+│   └── evaluate.py               # ❌ Model evaluation
+├── notebooks/                    # ❌ Jupyter notebooks (empty)
+│   └── colab_train.ipynb         # ❌ Colab training notebook
+├── tests/                        # ✅ Unit tests (341 tests passing)
+│   ├── test_game/                # ✅ Game logic tests (comprehensive)
+│   ├── test_utils/               # ✅ GameRecorder/Replayer tests
+│   ├── test_env/                 # ❌ Environment tests (placeholder)
+│   └── test_agents/              # ❌ Agent tests (placeholder)
+├── configs/                      # ❌ Config files (empty)
+│   └── training_config.yaml      # ❌ Training hyperparameters
+└── checkpoints/                  # ❌ Saved models (gitignored, empty)
 ```
+
+**Implementation Notes:**
+- `rules.py` was not created as a separate file; validation logic is in `state.py`
+- `scoring.py` was not created as a separate file; scoring logic is in `player_board.py`
+- `factory.py` was not created; factories are `List[List[TileColor]]` in `state.py`
+- `game.py` orchestrator was not created; game loop is in `scripts/play_game.py`
+- `game_replayer.py` was added (not in original plan) for replay validation
 
 ## Critical Components
 
-### 1. Game Implementation
+### 1. Game Implementation ✅ COMPLETE
 
-**PlayerBoard** (`azul/game/player_board.py`)
+**PlayerBoard** (`azul/game/player_board.py`) ✅
 - 5 pattern lines (sizes 1-5, hold single color)
 - 5x5 wall with fixed color positions
 - 7-space floor line with penalties [-1,-1,-2,-2,-2,-3,-3]
 - Scoring logic: tile adjacency (horizontal + vertical)
 - End-game bonuses: horizontal lines (+2), vertical lines (+7), color sets (+10)
 
-**GameState** (`azul/game/state.py`)
+**GameState** (`azul/game/state.py`) ✅
 - Track: factories (5/7/9 based on player count), center area, tile bag, discard pile
 - Player boards (2-4 players)
 - Current phase: FACTORY_OFFER | WALL_TILING | GAME_OVER
 - Methods: `get_legal_actions()`, `apply_action()`, `is_terminal()`, `clone()`
+- Includes all rules validation logic (no separate rules.py)
 
-**Action** (`azul/game/action.py`)
+**Action** (`azul/game/action.py`) ✅
 - Source: factory index (0-8) or center (-1)
 - Tile color to pick (BLUE, YELLOW, RED, BLACK, WHITE)
 - Target pattern line (0-4) or floor (-1)
-- Convert to/from discrete index for neural network
+- `ActionRegistry` class for discrete index conversion (RL-ready)
+- Bidirectional conversion: `Action.from_index()` and `Action.to_index()`
 
-**Rules Engine** (`azul/game/rules.py`)
-- Generate legal actions from current state
+**Rules Engine** (embedded in `azul/game/state.py`) ✅
+- Generate legal actions from current state via `get_legal_actions()`
 - Validate pattern line placement (color matching, wall constraints)
 - Handle starting player marker pickup from center
 
-**Scoring** (`azul/game/scoring.py`)
+**Scoring** (embedded in `azul/game/player_board.py`) ✅
 - Tile placement: count adjacent tiles (horizontal + vertical)
 - Floor penalties based on position
 - End-game bonuses for complete lines and color sets
 
-### 2. RL Environment
+### 2. RL Environment ❌ NOT STARTED
 
-**AzulEnv** (`azul/env/azul_env.py`)
+**AzulEnv** (`azul/env/azul_env.py`) - TO BE IMPLEMENTED
 - Gym-style interface: `reset()`, `step(action)`, `get_legal_actions()`
 - **Observation Space**: Multi-part structure
   - Factories: (num_factories, 5) one-hot per color
@@ -107,18 +119,28 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
   - (num_sources) × (5 colors) × (6 targets)
 - **Reward**: Score differential + shaped rewards for line completion, floor avoidance
 
-### 3. Game Recording
+### 3. Game Recording ✅ COMPLETE
 
-**GameRecorder** (`azul/utils/game_recorder.py`)
+**GameRecorder** (`azul/utils/game_recorder.py`) ✅
 - Record complete games from any agent type (human, random, heuristic, neural)
-- Store: (state, action, legal_mask, player_id, agent_type) for each turn
+- Store per turn: (action_index, legal_mask, player_id, agent_type)
+- Store per game: (num_players, seed, winners, final_scores)
+- Store per round: factory tile distributions for deterministic replay
 - **Storage**: SQLite database at `data/games.db` (gitignored)
 - Integration with `scripts/play_game.py` via `--record` flag
-- Useful for: replay analysis, training data generation, debugging
+- Database schema in `azul/utils/schema.sql` (3 tables: games, turns, round_setups)
 
-### 4. Neural Network
+**GameReplayer** (`azul/utils/game_replayer.py`) ✅
+- Deterministic replay of recorded games
+- Validates legal action masks match during replay
+- Validates factory distributions at round starts
+- Validates final scores and winners
+- Detailed error reporting for debugging
+- Useful for: replay analysis, training data validation, debugging
 
-**AzulNetwork** (`azul/models/shared_network.py`)
+### 4. Neural Network ❌ NOT STARTED
+
+**AzulNetwork** (`azul/models/shared_network.py`) - TO BE IMPLEMENTED
 - **Architecture**: Shared encoder + dual heads (actor-critic)
 - **Encoder**: Process observation components
   - Factories/center: MLP or Conv1D
@@ -128,9 +150,9 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
 - **Value Head**: Output scalar state value
 - **Size**: ~500K-2M parameters (modest for fast training)
 
-### 5. Training Infrastructure
+### 5. Training Infrastructure ❌ NOT STARTED
 
-**Trainer** (`azul/training/trainer.py`)
+**Trainer** (`azul/training/trainer.py`) - TO BE IMPLEMENTED
 - Loads recorded games from `data/games.db` via GameRecorder
 - **Algorithm**: Start with PPO (Proximal Policy Optimization)
   - Clipped objective for stable updates
@@ -144,22 +166,22 @@ Implement the Azul board game in Python and train an AI agent to play via self-p
   5. Save checkpoints
 - **Metrics**: Win rate, average score, loss curves
 
-**Checkpointing** (`azul/training/checkpoints.py`)
+**Checkpointing** (`azul/training/checkpoints.py`) - TO BE IMPLEMENTED
 - Save: model weights, optimizer state, iteration, metrics, config
 - Local: `/home/javier/repos/azul/checkpoints/`
 - Colab: Google Drive mounted (`/content/drive/MyDrive/azul_checkpoints/`)
 - Resume training from checkpoint
 
-### 6. Colab Integration
+### 6. Colab Integration ❌ NOT STARTED
 
-**Device Management** (`azul/utils/device.py`)
+**Device Management** (`azul/utils/device.py`) - TO BE IMPLEMENTED
 ```python
 def get_device(prefer_gpu=True, prefer_tpu=False):
     # Auto-detect: TPU → GPU → CPU
     # Works seamlessly in both environments
 ```
 
-**Colab Notebook** (`notebooks/colab_train.ipynb`)
+**Colab Notebook** (`notebooks/colab_train.ipynb`) - TO BE IMPLEMENTED
 - Setup: Clone repo, install package, mount Drive
 - Configure TPU/GPU
 - Load checkpoint (if resuming)
@@ -174,67 +196,70 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 
 ## Implementation Phases
 
-### Phase 1: Core Game Engine
+### Phase 1: Core Game Engine ✅ COMPLETE
 **Goal**: Playable game with random agents
 
-1. Setup project (directory structure, requirements, setup.py)
-2. Implement constants, tile enum
-3. **Implement PlayerBoard** (pattern lines, wall, floor, scoring)
-4. Implement TileBag (draw, refill from discard)
-5. **Implement GameState** (factories, center, state transitions)
-6. **Implement Action and Rules** (validation, legal moves)
-7. Implement Game orchestrator (factory offer → wall tiling → prepare round)
-8. Create RandomAgent
-9. Create play_game.py script with ASCII visualization
-10. Implement GameRecorder (SQLite-based game recording)
-11. Add `--record` flag to play_game.py script
-12. Add `data/` to .gitignore
-13. **Write unit tests** (PlayerBoard, GameState, Rules, Scoring)
+1. ✅ Setup project (directory structure, requirements, pyproject.toml)
+2. ✅ Implement constants, tile enum
+3. ✅ **Implement PlayerBoard** (pattern lines, wall, floor, scoring)
+4. ✅ Implement TileBag (draw, refill from discard)
+5. ✅ **Implement GameState** (factories, center, state transitions)
+6. ✅ **Implement Action and Rules** (validation, legal moves via ActionRegistry)
+7. ✅ Implement Game orchestrator (in play_game.py)
+8. ✅ Create RandomAgent
+9. ✅ Create play_game.py script with ASCII visualization
+10. ✅ Implement GameRecorder (SQLite-based game recording)
+11. ✅ Add `--record` flag to play_game.py script
+12. ✅ Add `data/` to .gitignore
+13. ✅ **Write unit tests** (PlayerBoard, GameState, Action, Bag - 341 tests passing)
+14. ✅ Create HumanAgent (moved from Phase 2)
+15. ✅ Implement GameReplayer for replay validation (bonus)
+16. ✅ Create replay_game.py script (bonus)
 
-**Milestone**: Run complete games with 2 random agents via `python scripts/play_game.py --record`
+**Milestone**: ✅ ACHIEVED - Run complete games with 2-4 players via `python scripts/play_game.py --record`
 
-### Phase 2: RL Environment
+### Phase 2: RL Environment ❌ NOT STARTED
 **Goal**: Training-ready environment
 
-1. Design observation representation (ObservationBuilder)
-2. **Implement AzulEnv** (Gym interface, observation, reward, action masking)
-3. Test environment with random agent
-4. Create HumanAgent for manual testing
-5. Test by playing human vs random
+1. ❌ Design observation representation (ObservationBuilder)
+2. ❌ **Implement AzulEnv** (Gym interface, observation, reward, action masking)
+3. ❌ Test environment with random agent
+4. ✅ ~~Create HumanAgent for manual testing~~ (completed in Phase 1)
+5. ✅ ~~Test by playing human vs random~~ (working via `--human` flag)
 
 **Milestone**: Collect experiences from random agents
 
-### Phase 3: Neural Network & Basic Training
+### Phase 3: Neural Network & Basic Training ❌ NOT STARTED
 **Goal**: First trained model
 
-1. **Implement AzulNetwork** (encoder + policy/value heads)
-2. Implement NeuralAgent (action selection from logits)
-3. Implement ExperienceBuffer (uses GameRecorder for data)
-4. **Implement basic Trainer** (policy gradient)
-5. Create train_local.py script
-6. Run short training test (100-1000 iterations locally)
+1. ❌ **Implement AzulNetwork** (encoder + policy/value heads)
+2. ❌ Implement NeuralAgent (action selection from logits)
+3. ❌ Implement ExperienceBuffer (uses GameRecorder for data)
+4. ❌ **Implement basic Trainer** (policy gradient)
+5. ❌ Create train_local.py script
+6. ❌ Run short training test (100-1000 iterations locally)
 
 **Milestone**: Trained model improves over random baseline
 
-### Phase 4: PPO & Colab Integration
+### Phase 4: PPO & Colab Integration ❌ NOT STARTED
 **Goal**: Production training pipeline
 
-1. Upgrade Trainer to PPO (clipped objective, GAE)
-2. **Create Colab notebook** (setup, TPU config, Drive mounting)
-3. Add Evaluator (win rate vs baselines)
-4. Optimize training (batching, checkpointing)
-5. **Run full training on Colab** (5K-10K iterations)
+1. ❌ Upgrade Trainer to PPO (clipped objective, GAE)
+2. ❌ **Create Colab notebook** (setup, TPU config, Drive mounting)
+3. ❌ Add Evaluator (win rate vs baselines)
+4. ❌ Optimize training (batching, checkpointing)
+5. ❌ **Run full training on Colab** (5K-10K iterations)
 
 **Milestone**: Model beats random >80% win rate
 
-### Phase 5: Polish & Evaluation
+### Phase 5: Polish & Evaluation ❌ NOT STARTED
 **Goal**: Production-ready system
 
-1. Implement HeuristicAgent (rule-based strategy)
-2. Improve visualization
-3. Documentation (README, training guide)
-4. Hyperparameter tuning
-5. Final evaluation (vs heuristic, multi-player)
+1. ❌ Implement HeuristicAgent (rule-based strategy)
+2. ❌ Improve visualization
+3. ❌ Documentation (README, training guide)
+4. ❌ Hyperparameter tuning
+5. ❌ Final evaluation (vs heuristic, multi-player)
 
 **Milestone**: Deliverable AI that plays competently
 
@@ -249,22 +274,37 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 
 ## Critical Files (Priority Order)
 
-1. `/home/javier/repos/azul/azul/game/state.py` - Core game state
-2. `/home/javier/repos/azul/azul/game/player_board.py` - Player board logic & scoring
-3. `/home/javier/repos/azul/azul/game/rules.py` - Action validation
-4. `/home/javier/repos/azul/azul/env/azul_env.py` - RL environment
-5. `/home/javier/repos/azul/azul/models/shared_network.py` - Neural network
+**Implemented:**
+1. `azul/game/state.py` - Core game state + rules validation (348 lines) ✅
+2. `azul/game/player_board.py` - Player board logic & scoring (398 lines) ✅
+3. `azul/game/action.py` - Action representation & ActionRegistry (248 lines) ✅
+4. `azul/utils/game_recorder.py` - Game recording to SQLite (343 lines) ✅
+5. `azul/utils/game_replayer.py` - Deterministic replay validation (303 lines) ✅
+
+**To Be Implemented:**
+6. `azul/env/azul_env.py` - RL environment ❌
+7. `azul/models/shared_network.py` - Neural network ❌
+8. `azul/training/trainer.py` - Training orchestrator ❌
 
 ## Testing Strategy
 
-**High Priority Unit Tests**:
-- PlayerBoard: Pattern line placement, wall placement, scoring, bonuses
-- GameState: State transitions, legal actions, cloning
-- Rules: All validation logic, edge cases
-- Scoring: All scenarios from rules document
-- Bag/Factory: Tile drawing, refill
+**High Priority Unit Tests** ✅ IMPLEMENTED (341 tests passing):
+- ✅ PlayerBoard: Pattern line placement, wall placement, scoring, bonuses (50+ tests)
+- ✅ GameState: State transitions, legal actions, cloning (50+ tests)
+- ✅ Action: ActionRegistry encoding/decoding, bidirectional conversion (30+ tests)
+- ✅ Bag: Tile drawing, refill from discard (20+ tests)
+- ✅ Integration: Full game scenarios (20+ tests)
+- ✅ GameReplayer: Replay validation (10+ tests)
 
-**Coverage Target**: >80% on game/ module
+**Test Files:**
+- `tests/test_game/test_player_board.py` (1,167 lines)
+- `tests/test_game/test_state.py` (1,182 lines)
+- `tests/test_game/test_action.py` (681 lines)
+- `tests/test_game/test_bag.py` (257 lines)
+- `tests/test_game/test_integration.py` (603 lines)
+- `tests/test_utils/test_replayer.py` (200+ lines)
+
+**Coverage Status**: >80% on game/ module ✅ (achieved)
 
 ## Expected Outcomes
 
