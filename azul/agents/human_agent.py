@@ -36,12 +36,23 @@ class HumanAgent(BaseAgent):
         # Display current game state
         self._display_game_state(state)
 
-        # Display legal actions
+        # Display legal actions sorted by action index
         print("\n" + "=" * 60)
         print("LEGAL ACTIONS:")
         print("=" * 60)
 
-        for i, action in enumerate(legal_actions, start=1):
+        # Build list of (action_index, action) tuples and sort by index
+        num_factories = state.num_factories
+        indexed_actions = [
+            (action.to_index(num_factories), action)
+            for action in legal_actions
+        ]
+        indexed_actions.sort(key=lambda x: x[0])
+
+        # Build lookup for valid indices
+        valid_indices = {idx for idx, _ in indexed_actions}
+
+        for action_idx, action in indexed_actions:
             # Count tiles being taken
             if action.source_type == "factory":
                 tile_count = state.factories[action.source_id].count(action.tile_color)
@@ -51,25 +62,28 @@ class HumanAgent(BaseAgent):
             # Format action with tile count
             source = f"factory {action.source_id}" if action.source_type == "factory" else "center"
             target = f"line {action.target_pattern_line}" if action.target_pattern_line >= 0 else "floor"
-            print(f"  {i}. Take {action.tile_color}({tile_count}) from {source} to {target}")
+            print(f"  {action_idx}. Take {action.tile_color}({tile_count}) from {source} to {target}")
+
+        # Build lookup from index to action
+        index_to_action = {idx: action for idx, action in indexed_actions}
 
         # Prompt for input with validation
         while True:
             try:
-                choice = input(f"\nPlayer {self.player_id}, select action (1-{len(legal_actions)}, or 'q' to quit): ").strip()
+                choice = input(f"\nPlayer {self.player_id}, select action index (or 'q' to quit): ").strip()
 
                 # Handle quit command
                 if choice.lower() == 'q':
                     print("\nGame quit by user")
                     raise KeyboardInterrupt("Game quit by user")
 
-                # Parse action number
-                action_num = int(choice)
-                if 1 <= action_num <= len(legal_actions):
+                # Parse action index
+                action_idx = int(choice)
+                if action_idx in valid_indices:
                     print()  # Blank line for readability
-                    return legal_actions[action_num - 1]
+                    return index_to_action[action_idx]
                 else:
-                    print(f"Invalid choice. Please enter a number between 1 and {len(legal_actions)}")
+                    print(f"Invalid choice. Please enter a valid action index from the list above.")
 
             except ValueError:
                 print("Invalid input. Please enter a number.")
