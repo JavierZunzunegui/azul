@@ -50,13 +50,19 @@ class GameRecorder:
             self._conn.row_factory = sqlite3.Row
         return self._conn
 
-    def start_game(self, num_players: int, seed: int | None = None) -> int:
+    def start_game(
+        self,
+        num_players: int,
+        seed: int | None = None,
+        agents_type: list[str] | None = None
+    ) -> int:
         """
         Start recording a new game.
 
         Args:
             num_players: Number of players in the game
             seed: Random seed used for the game
+            agents_type: List of agent type names for each player
 
         Returns:
             game_id for this game
@@ -64,12 +70,14 @@ class GameRecorder:
         conn = self._get_connection()
         cursor = conn.cursor()
 
+        agents_type_json = json.dumps(agents_type) if agents_type else None
+
         cursor.execute(
             """
-            INSERT INTO games (num_players, seed, created_at)
-            VALUES (?, ?, ?)
+            INSERT INTO games (num_players, seed, created_at, agents_type)
+            VALUES (?, ?, ?, ?)
             """,
-            (num_players, seed, datetime.now().isoformat())
+            (num_players, seed, datetime.now().isoformat(), agents_type_json)
         )
         conn.commit()
 
@@ -108,11 +116,9 @@ class GameRecorder:
         # Convert action to index
         action_index = action.to_index(num_factories)
 
-        # Create legal action mask as binary
-        action_space_size = Action.get_action_space_size(num_factories)
-        mask = bytearray(action_space_size)
-        for legal_action in legal_actions:
-            mask[legal_action.to_index(num_factories)] = 1
+        # Create legal action mask as JSON array of indices
+        legal_indices = [la.to_index(num_factories) for la in legal_actions]
+        legal_mask_json = json.dumps(legal_indices)
 
         # Optional state serialization
         state_snapshot = None
@@ -126,7 +132,7 @@ class GameRecorder:
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (game_id, turn_number, round_number, player_id,
-             agent_type, action_index, bytes(mask), state_snapshot)
+             agent_type, action_index, legal_mask_json, state_snapshot)
         )
         conn.commit()
 
@@ -194,8 +200,8 @@ class GameRecorder:
         turns = []
         for row in cursor.fetchall():
             turn = dict(row)
-            # Convert legal_mask back to list
-            turn['legal_mask'] = list(turn['legal_mask'])
+            # Parse legal_mask JSON array
+            turn['legal_mask'] = json.loads(turn['legal_mask'])
             if turn['state_snapshot']:
                 turn['state_snapshot'] = json.loads(turn['state_snapshot'])
             turns.append(turn)

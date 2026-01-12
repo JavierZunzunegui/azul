@@ -50,7 +50,8 @@ def play_game(
     # Start recording if recorder provided
     game_id = None
     if recorder is not None:
-        game_id = recorder.start_game(num_players, seed)
+        agent_types = [agent.agent_type for agent in agents]
+        game_id = recorder.start_game(num_players, seed, agents_type=agent_types)
 
     if verbose:
         print(f"Starting Azul game with {num_players} players")

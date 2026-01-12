@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS turns (
     player_id INTEGER NOT NULL,
     agent_type TEXT NOT NULL,  -- e.g., "RandomAgent", "HumanAgent"
     action_index INTEGER NOT NULL,  -- Discrete action index for RL
-    legal_mask BLOB NOT NULL,  -- Binary mask of legal actions
+    legal_mask TEXT NOT NULL,  -- JSON array of legal action indices
     state_snapshot TEXT,  -- Optional JSON state snapshot for debugging
     FOREIGN KEY (game_id) REFERENCES games(game_id)
 );
