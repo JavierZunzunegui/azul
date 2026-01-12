@@ -1,0 +1,31 @@
+-- Azul Game Recording Database Schema
+-- Used by GameRecorder to store training data
+
+-- Games table: metadata about each recorded game
+CREATE TABLE IF NOT EXISTS games (
+    game_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    num_players INTEGER NOT NULL,
+    seed INTEGER,
+    created_at TEXT NOT NULL,
+    num_turns INTEGER,
+    num_rounds INTEGER,
+    winners TEXT,  -- JSON array of winner player indices
+    final_scores TEXT  -- JSON array of final scores
+);
+
+-- Turns table: individual turns/actions taken during games
+CREATE TABLE IF NOT EXISTS turns (
+    turn_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id INTEGER NOT NULL,
+    turn_number INTEGER NOT NULL,
+    round_number INTEGER NOT NULL,
+    player_id INTEGER NOT NULL,
+    agent_type TEXT NOT NULL,  -- e.g., "RandomAgent", "HumanAgent"
+    action_index INTEGER NOT NULL,  -- Discrete action index for RL
+    legal_mask BLOB NOT NULL,  -- Binary mask of legal actions
+    state_snapshot TEXT,  -- Optional JSON state snapshot for debugging
+    FOREIGN KEY (game_id) REFERENCES games(game_id)
+);
+
+-- Index for faster game lookups
+CREATE INDEX IF NOT EXISTS idx_turns_game_id ON turns(game_id);

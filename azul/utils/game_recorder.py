@@ -33,43 +33,14 @@ class GameRecorder:
         db_dir = Path(self.db_path).parent
         db_dir.mkdir(parents=True, exist_ok=True)
 
-        # Create tables
+        # Load and execute schema from SQL file
+        schema_path = Path(__file__).parent / "schema.sql"
+        with open(schema_path, 'r') as f:
+            schema_sql = f.read()
+
         conn = self._get_connection()
         cursor = conn.cursor()
-
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS games (
-                game_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                num_players INTEGER NOT NULL,
-                seed INTEGER,
-                created_at TEXT NOT NULL,
-                num_turns INTEGER,
-                num_rounds INTEGER,
-                winners TEXT,
-                final_scores TEXT
-            )
-        """)
-
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS turns (
-                turn_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                game_id INTEGER NOT NULL,
-                turn_number INTEGER NOT NULL,
-                round_number INTEGER NOT NULL,
-                player_id INTEGER NOT NULL,
-                agent_type TEXT NOT NULL,
-                action_index INTEGER NOT NULL,
-                legal_mask BLOB NOT NULL,
-                state_snapshot TEXT,
-                FOREIGN KEY (game_id) REFERENCES games(game_id)
-            )
-        """)
-
-        # Create index for faster game lookups
-        cursor.execute("""
-            CREATE INDEX IF NOT EXISTS idx_turns_game_id ON turns(game_id)
-        """)
-
+        cursor.executescript(schema_sql)
         conn.commit()
 
     def _get_connection(self) -> sqlite3.Connection:
