@@ -1,11 +1,12 @@
 """Gymnasium environment for Azul board game."""
 
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import numpy.typing as npt
 import gymnasium
 from gymnasium import spaces
+from gymnasium.core import RenderFrame
 
 from azul.game.state import GameState
 from azul.game.action import Action
@@ -202,7 +203,7 @@ class AzulEnv(gymnasium.Env):
 
         return mask
 
-    def render(self) -> str | None:
+    def render(self) -> RenderFrame | list[RenderFrame] | None:
         """
         Render current state.
 
@@ -217,7 +218,8 @@ class AzulEnv(gymnasium.Env):
             if self.render_mode == "human":
                 print(output)
                 return None
-            return output
+            # Cast to RenderFrame - str is valid for "ansi" render mode
+            return cast(RenderFrame, output)
 
         return None
 

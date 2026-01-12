@@ -209,7 +209,7 @@ class ObservationBuilder:
         """Return flattened observation space."""
         obs_space = self.get_observation_space()
         total_size = sum(
-            int(np.prod(space.shape)) for space in obs_space.spaces.values()
+            int(np.prod(space.shape)) for space in obs_space.spaces.values() if space.shape is not None
         )
         return gymnasium.spaces.Box(
             low=-1.0, high=float(TILES_PER_COLOR), shape=(total_size,), dtype=np.float32
@@ -344,4 +344,4 @@ class ObservationBuilder:
                 remaining[color_idx] += 1.0
 
         # Normalize by max tiles per color
-        return remaining / TILES_PER_COLOR
+        return (remaining / TILES_PER_COLOR).astype(np.float32)
