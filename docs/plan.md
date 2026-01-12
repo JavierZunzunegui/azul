@@ -23,10 +23,11 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 │   │   ├── bag.py                # ✅ Tile bag with draw/refill
 │   │   ├── state.py              # ✅ Complete game state (includes rules/validation logic)
 │   │   └── action.py             # ✅ Action representation + ActionRegistry for RL
-│   ├── env/                      # ❌ RL environment wrapper (placeholder)
-│   │   ├── azul_env.py           # ❌ Gym-style environment
-│   │   ├── observation.py        # ❌ State → observation conversion
-│   │   └── reward.py             # ❌ Reward shaping
+│   ├── env/                      # ✅ RL environment wrapper
+│   │   ├── azul_env.py           # ✅ Gymnasium-style environment
+│   │   ├── observation.py        # ✅ State → observation conversion
+│   │   ├── reward.py             # ✅ Reward shaping
+│   │   └── opponents.py          # ✅ Opponent policies for self-play
 │   ├── agents/                   # AI agents
 │   │   ├── base_agent.py         # ✅ Abstract agent interface
 │   │   ├── random_agent.py       # ✅ Random baseline
@@ -54,10 +55,10 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 │   └── evaluate.py               # ❌ Model evaluation
 ├── notebooks/                    # ❌ Jupyter notebooks (empty)
 │   └── colab_train.ipynb         # ❌ Colab training notebook
-├── tests/                        # ✅ Unit tests (341 tests passing)
+├── tests/                        # ✅ Unit tests (431 tests passing)
 │   ├── test_game/                # ✅ Game logic tests (comprehensive)
 │   ├── test_utils/               # ✅ GameRecorder/Replayer tests
-│   ├── test_env/                 # ❌ Environment tests (placeholder)
+│   ├── test_env/                 # ✅ Environment tests (90 tests)
 │   └── test_agents/              # ❌ Agent tests (placeholder)
 ├── configs/                      # ❌ Config files (empty)
 │   └── training_config.yaml      # ❌ Training hyperparameters
@@ -125,18 +126,34 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 - Detailed error reporting for debugging
 - Useful for: replay analysis, training data validation, debugging
 
-### 3. RL Environment ❌ NOT STARTED
+### 3. RL Environment ✅ COMPLETE
 
-**AzulEnv** (`azul/env/azul_env.py`) - TO BE IMPLEMENTED
-- Gym-style interface: `reset()`, `step(action)`, `get_legal_actions()`
-- **Observation Space**: Multi-part structure
-  - Factories: (num_factories, 5) one-hot per color
-  - Center: (max_size, 5) one-hot per color
-  - Player boards: pattern lines, wall, floor, score (repeated for all players)
-  - Bag state: approximate tile counts
-- **Action Space**: Discrete(~300) with legal action masking
-  - (num_sources) × (5 colors) × (6 targets)
-- **Reward**: Score differential + shaped rewards for line completion, floor avoidance
+**AzulEnv** (`azul/env/azul_env.py`) ✅
+- Gymnasium-style interface: `reset()`, `step(action)`, `get_legal_action_mask()`
+- Configurable number of players (2-4), hero player, opponent policy
+- Multi-player handling with automatic opponent turns
+
+**ObservationBuilder** (`azul/env/observation.py`) ✅
+- **Observation Space**: Dict space with ~476 float32 values
+  - Factories: (9, 5) tile counts per factory (padded for variable player counts)
+  - Center: (5,) tile counts per color
+  - Hero board: pattern lines (5, 6), wall (5, 5), floor (7,), score (1,)
+  - Opponent boards: pattern lines, walls, floors, scores (padded to 3 opponents)
+  - Bag remaining: (5,) normalized tile counts
+- Supports both Dict space and flattened Box space
+
+**RewardCalculator** (`azul/env/reward.py`) ✅
+- Terminal rewards: win (+1), loss (-1), tie (0)
+- Per-turn score differential with configurable weight
+- Fully configurable via RewardConfig dataclass
+
+**OpponentPolicy** (`azul/env/opponents.py`) ✅
+- RandomOpponent: uniform random action selection
+- AgentOpponent: wrapper for BaseAgent implementations
+- SelfPlayOpponent: uses policy function for self-play training
+
+**Action Space**: Discrete(180-300) with legal action masking
+- (num_factories + 1) × 5 colors × 6 targets
 
 ### 4. Neural Network ❌ NOT STARTED
 
@@ -218,16 +235,17 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 
 **Milestone**: ✅ ACHIEVED - Run complete games with 2-4 players via `python scripts/play_game.py --record`
 
-### Phase 2: RL Environment ❌ NOT STARTED
+### Phase 2: RL Environment ✅ COMPLETE
 **Goal**: Training-ready environment
 
-1. ❌ Design observation representation (ObservationBuilder)
-2. ❌ **Implement AzulEnv** (Gym interface, observation, reward, action masking)
-3. ❌ Test environment with random agent
+1. ✅ Design observation representation (ObservationBuilder)
+2. ✅ **Implement AzulEnv** (Gymnasium interface, observation, reward, action masking)
+3. ✅ Test environment with random agent (90 tests passing in test_env/)
 4. ✅ ~~Create HumanAgent for manual testing~~ (completed in Phase 1)
 5. ✅ ~~Test by playing human vs random~~ (working via `--human` flag)
+6. ✅ Implement opponent policies (RandomOpponent, AgentOpponent, SelfPlayOpponent)
 
-**Milestone**: Collect experiences from random agents
+**Milestone**: ✅ ACHIEVED - Gymnasium-compatible environment ready for RL training
 
 ### Phase 3: Neural Network & Basic Training ❌ NOT STARTED
 **Goal**: First trained model
@@ -280,20 +298,24 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 3. `azul/game/action.py` - Action representation & ActionRegistry (248 lines) ✅
 4. `azul/utils/game_recorder.py` - Game recording to SQLite (343 lines) ✅
 5. `azul/utils/game_replayer.py` - Deterministic replay validation (303 lines) ✅
+6. `azul/env/azul_env.py` - Gymnasium RL environment (250 lines) ✅
+7. `azul/env/observation.py` - Observation builder (265 lines) ✅
+8. `azul/env/reward.py` - Reward calculator (90 lines) ✅
+9. `azul/env/opponents.py` - Opponent policies (115 lines) ✅
 
 **To Be Implemented:**
-6. `azul/env/azul_env.py` - RL environment ❌
-7. `azul/models/shared_network.py` - Neural network ❌
-8. `azul/training/trainer.py` - Training orchestrator ❌
+10. `azul/models/shared_network.py` - Neural network ❌
+11. `azul/training/trainer.py` - Training orchestrator ❌
 
 ## Testing Strategy
 
-**High Priority Unit Tests** ✅ IMPLEMENTED (341 tests passing):
+**High Priority Unit Tests** ✅ IMPLEMENTED (431 tests passing):
 - ✅ PlayerBoard: Pattern line placement, wall placement, scoring, bonuses (50+ tests)
 - ✅ GameState: State transitions, legal actions, cloning (50+ tests)
 - ✅ Action: ActionRegistry encoding/decoding, bidirectional conversion (30+ tests)
 - ✅ Bag: Tile drawing, refill from discard (20+ tests)
 - ✅ Integration: Full game scenarios (20+ tests)
+- ✅ Environment: AzulEnv, observation, reward, opponents (90 tests)
 - ✅ GameReplayer: Replay validation (10+ tests)
 
 **Test Files:**
@@ -303,8 +325,12 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 - `tests/test_game/test_bag.py` (257 lines)
 - `tests/test_game/test_integration.py` (603 lines)
 - `tests/test_utils/test_replayer.py` (200+ lines)
+- `tests/test_env/test_azul_env.py` (430+ lines)
+- `tests/test_env/test_observation.py` (260+ lines)
+- `tests/test_env/test_reward.py` (150+ lines)
+- `tests/test_env/test_opponents.py` (120+ lines)
 
-**Coverage Status**: >80% on game/ module ✅ (achieved)
+**Coverage Status**: >80% on game/ and env/ modules ✅ (achieved)
 
 ## Expected Outcomes
 

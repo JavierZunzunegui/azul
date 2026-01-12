@@ -23,7 +23,8 @@ wheels/
 # Virtual environments
 venv/
 ENV/
-env/
+/env/
+!azul/env/
 
 # IDE
 .vscode/
