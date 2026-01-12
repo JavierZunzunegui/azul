@@ -30,3 +30,16 @@ CREATE TABLE IF NOT EXISTS turns (
 
 -- Index for faster game lookups
 CREATE INDEX IF NOT EXISTS idx_turns_game_id ON turns(game_id);
+
+-- Round setups table: factory tile distributions at start of each round
+CREATE TABLE IF NOT EXISTS round_setups (
+    setup_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id INTEGER NOT NULL,
+    round_number INTEGER NOT NULL,
+    factories TEXT NOT NULL,  -- JSON array of tile strings (e.g., ["BBRW", "RRKK", ...])
+    FOREIGN KEY (game_id) REFERENCES games(game_id),
+    UNIQUE(game_id, round_number)
+);
+
+-- Index for faster round setup lookups
+CREATE INDEX IF NOT EXISTS idx_round_setups_game_id ON round_setups(game_id);

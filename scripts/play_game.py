@@ -64,6 +64,15 @@ def play_game(
     while state.phase != GamePhase.GAME_OVER:
         if state.phase == GamePhase.FACTORY_OFFER:
             # Check if factories were refilled (new round started)
+            if state.round_number != previous_round:
+                # Record factory setup for the new round
+                if recorder is not None and game_id is not None:
+                    recorder.record_round_setup(
+                        game_id=game_id,
+                        round_number=state.round_number,
+                        factories=state.factories
+                    )
+
             if verbose and state.round_number != previous_round:
                 # Print scores before showing new factories
                 if previous_round > 0:  # Don't print before first round
@@ -78,6 +87,9 @@ def play_game(
                     tile_names = [str(tile) for tile in factory]
                     print(f"  Factory {factory_idx}: {tile_names}")
                 print()
+
+            # Update previous_round after all new-round processing
+            if state.round_number != previous_round:
                 previous_round = state.round_number
 
             # Get legal actions

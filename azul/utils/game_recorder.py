@@ -8,6 +8,7 @@ from typing import List
 
 from azul.game.state import GameState
 from azul.game.action import Action
+from azul.game.tile import TileColor
 
 
 class GameRecorder:
@@ -136,6 +137,39 @@ class GameRecorder:
         )
         conn.commit()
 
+    def record_round_setup(
+        self,
+        game_id: int,
+        round_number: int,
+        factories: List[List[TileColor]]
+    ) -> None:
+        """
+        Record factory tile distributions at the start of a round.
+
+        Args:
+            game_id: Game ID from start_game()
+            round_number: Round number (1-indexed)
+            factories: List of factories, each containing a list of TileColor
+        """
+        conn = self._get_connection()
+        cursor = conn.cursor()
+
+        # Convert factories to compact string format (e.g., ["BBRW", "RRKK", ...])
+        factory_strings = [
+            "".join(str(tile) for tile in factory)
+            for factory in factories
+        ]
+        factories_json = json.dumps(factory_strings)
+
+        cursor.execute(
+            """
+            INSERT INTO round_setups (game_id, round_number, factories)
+            VALUES (?, ?, ?)
+            """,
+            (game_id, round_number, factories_json)
+        )
+        conn.commit()
+
     def end_game(
         self,
         game_id: int,
@@ -207,6 +241,19 @@ class GameRecorder:
             turns.append(turn)
 
         game['turns'] = turns
+
+        # Get round setups
+        cursor.execute(
+            "SELECT * FROM round_setups WHERE game_id = ? ORDER BY round_number",
+            (game_id,)
+        )
+        round_setups = []
+        for row in cursor.fetchall():
+            setup = dict(row)
+            setup['factories'] = json.loads(setup['factories'])
+            round_setups.append(setup)
+
+        game['round_setups'] = round_setups
         return game
 
     def get_recent_games(self, limit: int = 10) -> List[dict]:
