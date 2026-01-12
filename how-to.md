@@ -50,14 +50,13 @@ python scripts/play_game.py --games 100 --quiet
 pip install -e ".[dev]"
 
 # Run tests (once implemented)
-pytest
+python -m pytest
 
 # Run type checker
-mypy azul/
+python -m mypy azul/
 
-# Run with different player counts
-python scripts/play_game.py --players 3
-python scripts/play_game.py --players 4
+# Run linter and code formatter
+python -m ruff check .
 ```
 
 ## Game Recording & Database
