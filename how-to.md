@@ -237,6 +237,49 @@ for game_id in range(1, 101):  # First 100 games
 recorder.close()
 ```
 
+### Replaying Games
+
+Replay recorded games to validate consistency and verify the game engine determinism:
+
+```bash
+# Replay a specific game with detailed output
+python scripts/replay_game.py --game-id 1 --verbose
+
+# Replay with minimal output (only errors and result)
+python scripts/replay_game.py --game-id 1 --quiet
+
+# Use a different database
+python scripts/replay_game.py --game-id 1 --db path/to/games.db
+```
+
+**Exit codes:**
+- `0`: Success (all validations passed)
+- `1`: Validation failed (inconsistencies found)
+- `2`: Game not found
+- `3`: Database error
+
+**What gets validated:**
+- Factory tiles match recorded setup at each round start
+- Legal actions match recorded mask at each turn
+- Final scores and winners match recorded values
+
+#### Programmatic Usage
+
+```python
+from azul.utils import GameReplayer
+
+with GameReplayer() as replayer:
+    result = replayer.replay_game(game_id=1, verbose=False)
+
+    if result.success:
+        print(f"Game {result.game_id} replayed successfully")
+        print(f"  Turns: {result.turns_replayed}")
+        print(f"  Rounds: {result.rounds_replayed}")
+    else:
+        for error in result.errors:
+            print(f"Error at turn {error.turn_number}: {error.message}")
+```
+
 ### Database Management
 
 ```bash
