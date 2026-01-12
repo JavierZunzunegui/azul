@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS games (
     num_turns INTEGER,
     num_rounds INTEGER,
     winners TEXT,  -- JSON array of winner player indices
-    final_scores TEXT  -- JSON array of final scores
+    final_scores TEXT,  -- JSON array of final scores
+    agents_type TEXT  -- JSON array of agent types for each player
 );
 
 -- Turns table: individual turns/actions taken during games
