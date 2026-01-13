@@ -32,10 +32,10 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 │   │   ├── base_agent.py         # ✅ Abstract agent interface
 │   │   ├── random_agent.py       # ✅ Random baseline
 │   │   ├── human_agent.py        # ✅ CLI human player
-│   │   ├── neural_agent.py       # ❌ NN-based agent
+│   │   ├── neural_agent.py       # ✅ NN-based agent
 │   │   └── heuristic_agent.py    # ❌ Rule-based baseline
-│   ├── models/                   # ❌ Neural networks (placeholder)
-│   │   └── shared_network.py     # ❌ Actor-critic architecture
+│   ├── models/                   # ✅ Neural networks
+│   │   └── shared_network.py     # ✅ Actor-critic architecture
 │   ├── training/                 # ❌ RL training infrastructure (placeholder)
 │   │   ├── experience_buffer.py  # ❌ Replay buffer
 │   │   ├── trainer.py            # ❌ Training orchestrator
@@ -155,17 +155,29 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 **Action Space**: Discrete(180-300) with legal action masking
 - (num_factories + 1) × 5 colors × 6 targets
 
-### 4. Neural Network ❌ NOT STARTED
+### 4. Neural Network ✅ COMPLETE
 
-**AzulNetwork** (`azul/models/shared_network.py`) - TO BE IMPLEMENTED
-- **Architecture**: Shared encoder + dual heads (actor-critic)
-- **Encoder**: Process observation components
-  - Factories/center: MLP or Conv1D
-  - Wall: CNN for spatial relationships
-  - Combine features via concatenation or attention
-- **Policy Head**: Output action logits (masked by legal actions)
-- **Value Head**: Output scalar state value
-- **Size**: ~500K-2M parameters (modest for fast training)
+**AzulNetwork** (`azul/models/shared_network.py`) ✅
+- **Architecture**: Modular encoder design with dual heads (actor-critic)
+- **Encoders**: Separate MLPs for each observation component
+  - Factories encoder: (9, 5) → 64 dims
+  - Center encoder: (5) + starting_player(1) → 32 dims
+  - Hero board encoder: pattern_lines + wall + floor + score → 128 dims
+  - Opponents encoder: shared encoder per opponent with masked pooling → 96 dims
+  - Metadata encoder: round + num_players → 16 dims
+- **Shared Trunk**: Concat(336) → 256 → 256 (2 layers with ReLU)
+- **Policy Head**: 256 → 300 action logits
+- **Value Head**: 256 → 128 → 1 scalar state value
+- **Size**: 320,845 parameters (within target, efficient for Colab)
+- **Features**: Handles 2-4 player games, legal action masking, CPU/GPU support
+
+**NeuralAgent** (`azul/agents/neural_agent.py`) ✅
+- Extends BaseAgent interface
+- Observation → tensor conversion with batch handling
+- Legal action masking (always 300 logits, masks by game state)
+- Stochastic and deterministic action selection modes
+- Training interface: `select_action_with_values()` returns (action, logits, value)
+- Gradient tracking enabled for PPO/A3C training
 
 ### 5. Training Infrastructure ❌ NOT STARTED
 
@@ -247,17 +259,18 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 
 **Milestone**: ✅ ACHIEVED - Gymnasium-compatible environment ready for RL training
 
-### Phase 3: Neural Network & Basic Training ❌ NOT STARTED
+### Phase 3: Neural Network & Basic Training 🚧 IN PROGRESS
 **Goal**: First trained model
 
-1. ❌ **Implement AzulNetwork** (encoder + policy/value heads)
-2. ❌ Implement NeuralAgent (action selection from logits)
+1. ✅ **Implement AzulNetwork** (encoder + policy/value heads - 320K params)
+2. ✅ Implement NeuralAgent (action selection from logits)
 3. ❌ Implement ExperienceBuffer (uses GameRecorder for data)
 4. ❌ **Implement basic Trainer** (policy gradient)
 5. ❌ Create train_local.py script
 6. ❌ Run short training test (100-1000 iterations locally)
 
 **Milestone**: Trained model improves over random baseline
+**Status**: Network and agent complete, ready for training infrastructure
 
 ### Phase 4: PPO & Colab Integration ❌ NOT STARTED
 **Goal**: Production training pipeline
@@ -302,10 +315,11 @@ def get_device(prefer_gpu=True, prefer_tpu=False):
 7. `azul/env/observation.py` - Observation builder (265 lines) ✅
 8. `azul/env/reward.py` - Reward calculator (90 lines) ✅
 9. `azul/env/opponents.py` - Opponent policies (115 lines) ✅
+10. `azul/models/shared_network.py` - Actor-critic neural network (360 lines) ✅
+11. `azul/agents/neural_agent.py` - NN-based agent with training interface (240 lines) ✅
 
 **To Be Implemented:**
-10. `azul/models/shared_network.py` - Neural network ❌
-11. `azul/training/trainer.py` - Training orchestrator ❌
+12. `azul/training/trainer.py` - Training orchestrator ❌
 
 ## Testing Strategy
 
