@@ -89,7 +89,7 @@ class TestAction:
 
         assert action != "string"
         assert action != 42
-        assert action != None
+        assert action is not None
         assert action != {"dict": "value"}
 
     def test_actions_usable_in_sets(self):

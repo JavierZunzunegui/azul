@@ -188,7 +188,7 @@ class TestGameState:
         game = GameState(num_players=2, seed=42)
 
         # Draw almost all tiles and don't put in discard
-        drawn = game.bag.draw(game.bag.count())
+        game.bag.draw(game.bag.count())
         # Not putting in discard, so they're "lost"
 
         # Setup should still try to fill factories
@@ -536,15 +536,11 @@ class TestGameState:
 
         # First player takes BLUE (gets marker)
         action1 = Action.from_center(TileColor.BLUE, -1)
-        board0 = game.player_boards[0]
         game.apply_action(action1)
-
-        marker_count_after_first = board0.floor_line.count(TileColor.STARTING_PLAYER)
 
         # Second player takes RED (should NOT get marker)
         action2 = Action.from_center(TileColor.RED, -1)
         board1 = game.player_boards[1]
-        initial_floor_p1 = len(board1.floor_line)
         game.apply_action(action2)
 
         # Player 1 should not have marker
@@ -790,8 +786,6 @@ class TestGameState:
         game = GameState(num_players=2, seed=42)
 
         # Keep at least one factory with tiles
-        initial_phase = game.phase
-
         game._next_player()
 
         # Should stay in FACTORY_OFFER or move to WALL_TILING
@@ -1014,7 +1008,6 @@ class TestGameState:
         game = GameState(num_players=2, seed=42)
 
         assert game.phase == GamePhase.FACTORY_OFFER
-        initial_round = game.round_number
 
         # Play until sources empty
         max_actions = 100  # Safety limit
@@ -1159,7 +1152,6 @@ class TestGameState:
         bag_count = game.bag.count()
         factory_count = sum(len(f) for f in game.factories)
         center_count = len([c for c in game.center if c != TileColor.STARTING_PLAYER])
-        marker_count = 1 if TileColor.STARTING_PLAYER in game.center else 0
         discard_count = len(game.discard)
 
         # Count tiles on boards

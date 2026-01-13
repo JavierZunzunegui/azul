@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import gymnasium
 
-from azul.env import AzulEnv, RandomOpponent
+from azul.env import AzulEnv
 
 
 class TestAzulEnvCreation:

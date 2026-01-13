@@ -395,7 +395,7 @@ class TestPlayerBoard:
 
         assert row == 0
         assert col == 0
-        assert board.wall[0, 0] == True
+        assert board.wall[0, 0]
 
     def test_sets_wall_position_true(self):
         """Verify wall boolean array is updated."""
@@ -405,7 +405,7 @@ class TestPlayerBoard:
 
         row, col, points = board.move_to_wall(1)
 
-        assert board.wall[row, col] == True
+        assert board.wall[row, col]
 
     def test_records_color_in_wall_colors(self):
         """Verify color is tracked on the wall."""
@@ -416,7 +416,7 @@ class TestPlayerBoard:
         row, col, points = board.move_to_wall(2)
 
         # Verify tile is placed on wall and color matches wall pattern
-        assert board.wall[row, col] == True
+        assert board.wall[row, col]
         assert WALL_PATTERN[row][col] == TileColor.BLACK
 
     def test_returns_row_col_position(self):
@@ -609,7 +609,7 @@ class TestPlayerBoard:
         row, col, points = board.move_to_wall(0)
 
         assert points == 1
-        assert board.wall[row, col] == True
+        assert board.wall[row, col]
         assert board.wall.sum() == 1  # Only one tile on wall
 
     # ===== Pattern Line Clearing Tests =====
@@ -886,8 +886,6 @@ class TestPlayerBoard:
 
     def test_checks_all_5_rows(self):
         """Verify all 5 rows are checked correctly."""
-        board = PlayerBoard()
-
         # Test each row individually
         for row in range(WALL_SIZE):
             board_test = PlayerBoard()

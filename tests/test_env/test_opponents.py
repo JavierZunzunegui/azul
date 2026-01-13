@@ -152,7 +152,7 @@ class TestSelfPlayOpponent:
         # Verify each legal action has True in mask
         for action in legal_actions:
             idx = action.to_index(num_factories)
-            assert mask[idx] == True
+            assert mask[idx]
 
     def test_reset_is_noop(self):
         """Test that reset doesn't raise."""

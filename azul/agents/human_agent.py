@@ -99,7 +99,7 @@ class HumanAgent(BaseAgent):
                     print()  # Blank line for readability
                     return index_to_action[action_idx]
                 else:
-                    print(f"Invalid choice. Please enter a valid action index from the list above.")
+                    print("Invalid choice. Please enter a valid action index from the list above.")
 
             except ValueError:
                 print("Invalid input. Please enter a number.")

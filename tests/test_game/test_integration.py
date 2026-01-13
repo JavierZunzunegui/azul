@@ -204,20 +204,10 @@ class TestIntegration:
         state = GameState(num_players=4, seed=49)  # 4 players use more tiles
         agents = [RandomAgent(i, seed=49 + i) for i in range(4)]
 
-        refill_detected = False
-        initial_bag_count = state.bag.count()
-
         max_actions = 5000
         action_count = 0
 
         while state.phase != GamePhase.GAME_OVER and action_count < max_actions:
-            # Check if bag refilled (count increased)
-            current_bag_count = state.bag.count()
-            if current_bag_count > initial_bag_count:
-                refill_detected = True
-
-            initial_bag_count = current_bag_count
-
             legal_actions = state.get_legal_actions()
             if not legal_actions:
                 break
@@ -270,7 +260,6 @@ class TestIntegration:
         agents = [RandomAgent(i, seed=51 + i) for i in range(2)]
 
         initial_round = state.round_number
-        initial_starting_player = state.starting_player_next_round
 
         # Play until marker is taken
         max_actions = 100

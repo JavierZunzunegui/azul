@@ -4,14 +4,11 @@ import numpy as np
 import pytest
 
 from azul.game.state import GameState
-from azul.game.tile import TileColor
 from azul.game.constants import (
-    PATTERN_LINE_SIZES,
     WALL_SIZE,
     FLOOR_LINE_SIZE,
-    TILES_PER_COLOR,
 )
-from azul.env.observation import ObservationBuilder, ObservationConfig
+from azul.env.observation import ObservationBuilder
 
 
 class TestObservationBuilder:

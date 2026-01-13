@@ -115,7 +115,7 @@ class SelfPlayOpponent(OpponentPolicy):
 
         Converts legal_actions to a mask and calls policy_fn.
         """
-        from azul.game.action import Action, ActionRegistry
+        from azul.game.action import Action
 
         # Build legal action mask
         action_space_size = (self.num_factories + 1) * 5 * 6

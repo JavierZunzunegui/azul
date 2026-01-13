@@ -1,6 +1,6 @@
 """Observation builder for converting GameState to tensor observations."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np

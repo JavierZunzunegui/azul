@@ -137,7 +137,6 @@ class TestTileBag:
 
         # Draw some tiles
         discard = bag.draw(30)
-        remaining_before_refill = bag.tiles.copy()
 
         # Refill should shuffle
         bag.refill_from_discard(discard)
