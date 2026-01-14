@@ -135,12 +135,48 @@ class HumanAgent(BaseAgent):
         else:
             print("\nCENTER: (empty)")
 
-        # Display current player's board
-        print(f"\nYOUR BOARD (Player {self.player_id}):")
-        print(state.player_boards[self.player_id])
+        # Display all player boards side by side
+        self._display_boards_side_by_side(state)
 
         # Display all player scores
         print("\nSCORES:")
         for i, board in enumerate(state.player_boards):
             marker = " (YOU)" if i == self.player_id else ""
             print(f"  Player {i}: {board.score}{marker}")
+
+    def _display_boards_side_by_side(self, state: GameState) -> None:
+        """Display all player boards side by side."""
+        num_players = len(state.player_boards)
+        column_width = 22
+        separator = "  "
+
+        # Build header line
+        headers = []
+        for i in range(num_players):
+            if i == self.player_id:
+                header = f"YOUR BOARD (Player {i})"
+            else:
+                header = f"Player {i}"
+            headers.append(header.ljust(column_width))
+        print("\n" + separator.join(headers))
+
+        # Convert each board to lines
+        board_lines_list = []
+        for board in state.player_boards:
+            lines = str(board).split("\n")
+            board_lines_list.append(lines)
+
+        # Find max number of lines
+        max_lines = max(len(lines) for lines in board_lines_list)
+
+        # Pad all boards to same number of lines
+        for lines in board_lines_list:
+            while len(lines) < max_lines:
+                lines.append("")
+
+        # Print line by line
+        for line_idx in range(max_lines):
+            row_parts = []
+            for board_lines in board_lines_list:
+                row_parts.append(board_lines[line_idx].ljust(column_width))
+            print(separator.join(row_parts))
