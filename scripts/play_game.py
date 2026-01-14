@@ -27,6 +27,7 @@ def play_game(
     human_player: int | None = None,
     recorder: GameRecorder | None = None,
     neural_network: AzulNetwork | None = None,
+    player_checkpoint_ids: dict[int, int] | None = None,
 ):
     """
     Play a game of Azul.
@@ -38,6 +39,7 @@ def play_game(
         human_player: Player ID for human player (0-based), None for all AI
         recorder: Optional GameRecorder for recording games
         neural_network: Optional trained network for AI players
+        player_checkpoint_ids: Map of player_id to checkpoint_id for neural network players
 
     Returns:
         Tuple of (winners, final_scores)
@@ -60,6 +62,11 @@ def play_game(
     if recorder is not None:
         agent_types = [agent.agent_type for agent in agents]
         game_id = recorder.start_game(num_players, seed, agents_type=agent_types)
+
+        # Record checkpoint for each player that uses one
+        if player_checkpoint_ids:
+            for player_id, checkpoint_id in player_checkpoint_ids.items():
+                recorder.record_player_checkpoint(game_id, player_id, checkpoint_id)
 
     if verbose:
         print(f"Starting Azul game with {num_players} players")
@@ -234,6 +241,8 @@ def main():
 
     # Load neural network from checkpoint if provided
     neural_network = None
+    checkpoint_iteration = None
+    checkpoint_path_str = None
     if args.checkpoint:
         checkpoint_path = Path(args.checkpoint)
         if not checkpoint_path.exists():
@@ -243,14 +252,30 @@ def main():
         neural_network = AzulNetwork()
         neural_network.load_state_dict(checkpoint["network_state_dict"])
         neural_network.eval()
-        print("Neural network loaded successfully")
+        checkpoint_iteration = checkpoint.get("iteration", 0)
+        checkpoint_path_str = str(checkpoint_path)
+        print(f"Neural network loaded successfully (iteration {checkpoint_iteration})")
 
     # Create recorder if requested
     recorder = GameRecorder() if args.record else None
 
+    # Build player_checkpoint_ids for neural network players
+    player_checkpoint_ids: dict[int, int] | None = None
+    if recorder is not None and checkpoint_path_str is not None:
+        checksum = GameRecorder.compute_checksum(checkpoint_path_str)
+        checkpoint_id = recorder.get_or_create_checkpoint(
+            checkpoint_iteration, checkpoint_path_str, checksum
+        )
+        # Map all neural network players to this checkpoint
+        player_checkpoint_ids = {}
+        for i in range(args.players):
+            if args.human is None or i != args.human:
+                # This player will use NeuralAgent
+                player_checkpoint_ids[i] = checkpoint_id
+
     try:
         if args.games == 1:
-            play_game(args.players, args.seed, not args.quiet, args.human, recorder, neural_network)
+            play_game(args.players, args.seed, not args.quiet, args.human, recorder, neural_network, player_checkpoint_ids)
             if args.record:
                 print(f"\nGame recorded to database ({recorder.get_game_count()} total games)")
         else:
@@ -263,7 +288,8 @@ def main():
                 seed = args.seed + game_num if args.seed else None
                 winners, scores = play_game(
                     args.players, seed, verbose=False, human_player=args.human,
-                    recorder=recorder, neural_network=neural_network
+                    recorder=recorder, neural_network=neural_network,
+                    player_checkpoint_ids=player_checkpoint_ids
                 )
 
                 for winner in winners:

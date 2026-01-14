@@ -1,5 +1,6 @@
 """Game recording to SQLite database for training data generation."""
 
+import hashlib
 import json
 import sqlite3
 from datetime import datetime
@@ -44,12 +45,72 @@ class GameRecorder:
         cursor.executescript(schema_sql)
         conn.commit()
 
+
     def _get_connection(self) -> sqlite3.Connection:
         """Get or create database connection."""
         if self._conn is None:
             self._conn = sqlite3.connect(self.db_path)
             self._conn.row_factory = sqlite3.Row
         return self._conn
+
+    def get_or_create_checkpoint(
+        self,
+        iteration: int,
+        checkpoint_path: str,
+        checksum: str
+    ) -> int:
+        """
+        Get existing checkpoint_id or create a new entry.
+
+        Args:
+            iteration: Training iteration number
+            checkpoint_path: Path to checkpoint file
+            checksum: SHA256 hash of checkpoint file
+
+        Returns:
+            checkpoint_id for this checkpoint
+        """
+        conn = self._get_connection()
+        cursor = conn.cursor()
+
+        # Try to find existing checkpoint by path
+        cursor.execute(
+            "SELECT checkpoint_id FROM model_checkpoints WHERE checkpoint_path = ?",
+            (checkpoint_path,)
+        )
+        row = cursor.fetchone()
+        if row is not None:
+            return row[0]
+
+        # Create new checkpoint entry
+        cursor.execute(
+            """
+            INSERT INTO model_checkpoints (iteration, checkpoint_path, checksum, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (iteration, checkpoint_path, checksum, datetime.now().isoformat())
+        )
+        conn.commit()
+
+        assert cursor.lastrowid is not None, "Failed to get checkpoint_id after INSERT"
+        return cursor.lastrowid
+
+    @staticmethod
+    def compute_checksum(file_path: str) -> str:
+        """
+        Compute SHA256 checksum of a file.
+
+        Args:
+            file_path: Path to file
+
+        Returns:
+            Hex-encoded SHA256 hash
+        """
+        sha256 = hashlib.sha256()
+        with open(file_path, "rb") as f:
+            for chunk in iter(lambda: f.read(8192), b""):
+                sha256.update(chunk)
+        return sha256.hexdigest()
 
     def start_game(
         self,
@@ -84,6 +145,32 @@ class GameRecorder:
 
         assert cursor.lastrowid is not None, "Failed to get game_id after INSERT"
         return cursor.lastrowid
+
+    def record_player_checkpoint(
+        self,
+        game_id: int,
+        player_id: int,
+        checkpoint_id: int
+    ) -> None:
+        """
+        Record which checkpoint a player used in a game.
+
+        Args:
+            game_id: Game ID from start_game()
+            player_id: Player index (0-based)
+            checkpoint_id: Checkpoint ID from get_or_create_checkpoint()
+        """
+        conn = self._get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            INSERT INTO game_player_checkpoints (game_id, player_id, checkpoint_id)
+            VALUES (?, ?, ?)
+            """,
+            (game_id, player_id, checkpoint_id)
+        )
+        conn.commit()
 
     def record_turn(
         self,

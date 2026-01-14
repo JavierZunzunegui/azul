@@ -1,6 +1,18 @@
 -- Azul Game Recording Database Schema
 -- Used by GameRecorder to store training data
 
+-- Model checkpoints table: tracks checkpoints used for AI games
+CREATE TABLE IF NOT EXISTS model_checkpoints (
+    checkpoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    iteration INTEGER NOT NULL,
+    checkpoint_path TEXT NOT NULL UNIQUE,
+    checksum TEXT NOT NULL,  -- SHA256 hash of checkpoint file
+    created_at TEXT NOT NULL
+);
+
+-- Index for faster checkpoint path lookups
+CREATE INDEX IF NOT EXISTS idx_checkpoints_path ON model_checkpoints(checkpoint_path);
+
 -- Games table: metadata about each recorded game
 CREATE TABLE IF NOT EXISTS games (
     game_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -12,6 +24,15 @@ CREATE TABLE IF NOT EXISTS games (
     winners TEXT,  -- JSON array of winner player indices
     final_scores TEXT,  -- JSON array of final scores
     agents_type TEXT  -- JSON array of agent types for each player
+);
+
+-- Junction table: links games to checkpoints per player
+CREATE TABLE IF NOT EXISTS game_player_checkpoints (
+    game_id INTEGER NOT NULL,
+    player_id INTEGER NOT NULL,
+    checkpoint_id INTEGER NOT NULL REFERENCES model_checkpoints(checkpoint_id),
+    PRIMARY KEY (game_id, player_id),
+    FOREIGN KEY (game_id) REFERENCES games(game_id)
 );
 
 -- Turns table: individual turns/actions taken during games
