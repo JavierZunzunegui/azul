@@ -10,22 +10,19 @@ import torch.nn as nn
 
 class CheckpointManager:
     """
-    Manage training checkpoints with automatic cleanup.
+    Manage training checkpoints.
 
     Saves checkpoints in format: checkpoint_{iteration:06d}.pt
-    Keeps only the most recent max_checkpoints to save disk space.
     """
 
-    def __init__(self, checkpoint_dir: str = "checkpoints", max_checkpoints: int = 5):
+    def __init__(self, checkpoint_dir: str = "checkpoints"):
         """
         Initialize checkpoint manager.
 
         Args:
             checkpoint_dir: Directory to save checkpoints
-            max_checkpoints: Maximum number of checkpoints to keep
         """
         self.checkpoint_dir = Path(checkpoint_dir)
-        self.max_checkpoints = max_checkpoints
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
     def save_checkpoint(
@@ -71,9 +68,6 @@ class CheckpointManager:
         temp_path = checkpoint_path.with_suffix(".pt.tmp")
         torch.save(checkpoint, temp_path)
         temp_path.rename(checkpoint_path)
-
-        # Cleanup old checkpoints
-        self._cleanup_old_checkpoints()
 
         return checkpoint_path
 
@@ -143,28 +137,3 @@ class CheckpointManager:
 
         latest = max(checkpoint_files, key=get_iteration)
         return latest
-
-    def _cleanup_old_checkpoints(self) -> None:
-        """
-        Keep only max_checkpoints most recent checkpoints.
-
-        Deletes oldest checkpoints if more than max_checkpoints exist.
-        """
-        checkpoint_files = list(self.checkpoint_dir.glob("checkpoint_*.pt"))
-
-        if len(checkpoint_files) <= self.max_checkpoints:
-            return
-
-        # Sort by iteration number
-        def get_iteration(path: Path) -> int:
-            try:
-                return int(path.stem.split("_")[1])
-            except (IndexError, ValueError):
-                return -1
-
-        sorted_checkpoints = sorted(checkpoint_files, key=get_iteration)
-
-        # Delete oldest checkpoints
-        num_to_delete = len(sorted_checkpoints) - self.max_checkpoints
-        for checkpoint in sorted_checkpoints[:num_to_delete]:
-            checkpoint.unlink()
