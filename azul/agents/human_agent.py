@@ -4,6 +4,7 @@ from typing import List
 
 from azul.game.state import GameState
 from azul.game.action import Action
+from azul.game.constants import WALL_PATTERN, WALL_SIZE
 from azul.agents.base_agent import BaseAgent
 
 
@@ -174,9 +175,21 @@ class HumanAgent(BaseAgent):
             while len(lines) < max_lines:
                 lines.append("")
 
+        # Build positions column (wall pattern reference)
+        # Wall header is at index 7, wall rows at indices 8-12
+        positions_column = [""] * max_lines
+        wall_header_idx = 7
+        positions_column[wall_header_idx] = "|  Positions:"
+        for row in range(WALL_SIZE):
+            pattern_str = "".join(str(c) for c in WALL_PATTERN[row])
+            positions_column[wall_header_idx + 1 + row] = f"|    {pattern_str}"
+
         # Print line by line
         for line_idx in range(max_lines):
             row_parts = []
             for board_lines in board_lines_list:
                 row_parts.append(board_lines[line_idx].ljust(column_width))
-            print(separator.join(row_parts))
+            line = separator.join(row_parts)
+            if positions_column[line_idx]:
+                line += "  " + positions_column[line_idx]
+            print(line)
