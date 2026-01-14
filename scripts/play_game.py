@@ -8,11 +8,15 @@ from pathlib import Path
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import torch
+
 from azul.game.state import GameState
 from azul.game.constants import GamePhase
 from azul.agents.base_agent import BaseAgent
 from azul.agents.random_agent import RandomAgent
 from azul.agents.human_agent import HumanAgent
+from azul.agents.neural_agent import NeuralAgent
+from azul.models.shared_network import AzulNetwork
 from azul.utils.game_recorder import GameRecorder
 
 
@@ -21,7 +25,8 @@ def play_game(
     seed: int | None = None,
     verbose: bool = True,
     human_player: int | None = None,
-    recorder: GameRecorder | None = None
+    recorder: GameRecorder | None = None,
+    neural_network: AzulNetwork | None = None,
 ):
     """
     Play a game of Azul.
@@ -32,6 +37,7 @@ def play_game(
         verbose: Print game progress
         human_player: Player ID for human player (0-based), None for all AI
         recorder: Optional GameRecorder for recording games
+        neural_network: Optional trained network for AI players
 
     Returns:
         Tuple of (winners, final_scores)
@@ -44,6 +50,8 @@ def play_game(
     for i in range(num_players):
         if human_player is not None and i == human_player:
             agents.append(HumanAgent(i))
+        elif neural_network is not None:
+            agents.append(NeuralAgent(i, neural_network, deterministic=True))
         else:
             agents.append(RandomAgent(i, seed=seed + i if seed else None))
 
@@ -210,6 +218,13 @@ def main():
         action="store_true",
         help="Record game(s) to database for training data"
     )
+    parser.add_argument(
+        "--checkpoint",
+        type=str,
+        default=None,
+        metavar="PATH",
+        help="Path to checkpoint file for neural network AI"
+    )
 
     args = parser.parse_args()
 
@@ -217,12 +232,25 @@ def main():
     if args.human is not None and (args.human < 0 or args.human >= args.players):
         parser.error(f"--human must be between 0 and {args.players - 1}")
 
+    # Load neural network from checkpoint if provided
+    neural_network = None
+    if args.checkpoint:
+        checkpoint_path = Path(args.checkpoint)
+        if not checkpoint_path.exists():
+            parser.error(f"Checkpoint not found: {checkpoint_path}")
+        print(f"Loading checkpoint: {checkpoint_path}")
+        checkpoint = torch.load(checkpoint_path, weights_only=False)
+        neural_network = AzulNetwork()
+        neural_network.load_state_dict(checkpoint["network_state_dict"])
+        neural_network.eval()
+        print("Neural network loaded successfully")
+
     # Create recorder if requested
     recorder = GameRecorder() if args.record else None
 
     try:
         if args.games == 1:
-            play_game(args.players, args.seed, not args.quiet, args.human, recorder)
+            play_game(args.players, args.seed, not args.quiet, args.human, recorder, neural_network)
             if args.record:
                 print(f"\nGame recorded to database ({recorder.get_game_count()} total games)")
         else:
@@ -234,7 +262,8 @@ def main():
             for game_num in range(args.games):
                 seed = args.seed + game_num if args.seed else None
                 winners, scores = play_game(
-                    args.players, seed, verbose=False, human_player=args.human, recorder=recorder
+                    args.players, seed, verbose=False, human_player=args.human,
+                    recorder=recorder, neural_network=neural_network
                 )
 
                 for winner in winners:

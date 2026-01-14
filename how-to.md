@@ -300,3 +300,49 @@ rm data/games.db
 - 1000 games (~70k turns) ≈ 25-35 MB database size
 - No indexes on turn data (optimized for sequential writes)
 - Use `--quiet` flag when recording many games for faster execution
+
+## Training
+
+### Local Training
+
+Train a neural network agent using PPO with self-play:
+
+```bash
+# Quick test (5 iterations, ~1 minute)
+python scripts/train_local.py --iterations 5
+
+# Full training run (1000 iterations, ~3 hours on CPU)
+python scripts/train_local.py --iterations 1000
+
+# See all options
+python scripts/train_local.py --help
+```
+
+**Key options:**
+- `--iterations N`: Number of training iterations
+- `--lr RATE`: Learning rate (default: 0.0003)
+- `--batch-size N`: Batch size (default: 256)
+- `--checkpoint-dir DIR`: Where to save checkpoints (default: `checkpoints/`)
+- `--resume PATH`: Resume from a checkpoint
+
+**Checkpoints:**
+- Saved every 100 iterations to `checkpoints/checkpoint_NNNNNN.pt`
+- Last 5 checkpoints are kept (older ones auto-deleted)
+- Ctrl+C saves a checkpoint before exiting
+
+### Playing Against Trained AI
+
+Use `--checkpoint` to play against a trained neural network:
+
+```bash
+# Play as human against the AI
+python scripts/play_game.py --human 0 --checkpoint checkpoints/checkpoint_000100.pt
+
+# Watch AI vs AI
+python scripts/play_game.py --checkpoint checkpoints/checkpoint_000100.pt
+
+# Run multiple games for statistics
+python scripts/play_game.py --checkpoint checkpoints/checkpoint_000100.pt --games 100 --quiet
+```
+
+The AI uses deterministic action selection (always picks highest-probability action).
