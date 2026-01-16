@@ -460,8 +460,8 @@ class PPOTrainer:
         """
 
         # Create policy function for opponent
-        def opponent_policy_fn(state, legal_mask):
-            obs = self.obs_builder.build(state, hero_player=0)
+        def opponent_policy_fn(state, legal_mask, player_idx):
+            obs = self.obs_builder.build(state, hero_player=player_idx)
             obs_tensors = self._dict_to_tensors(obs)
 
             # Pad legal mask to full action space

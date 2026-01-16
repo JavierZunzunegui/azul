@@ -360,3 +360,30 @@ class TestObservationAfterActions:
         center_changed = not np.allclose(obs_before["center"], obs_after["center"])
 
         assert factories_changed or center_changed
+
+    def test_observations_differ_by_player_perspective(self):
+        """Test that observations differ when built for different players."""
+        state = GameState(num_players=2, seed=42)
+        builder = ObservationBuilder()
+
+        # Build observations for both players
+        obs_p0 = builder.build(state, hero_player=0)
+        obs_p1 = builder.build(state, hero_player=1)
+
+        # Hero and opponent data should be swapped
+        # Player 0's hero pattern lines should match Player 1's opponent pattern lines
+        # (opponent 0 for player 1 is player 0)
+        p0_hero_pattern = obs_p0["hero_pattern_lines"]
+        p1_opp0_pattern = obs_p1["opponent_pattern_lines"][0]  # Opponent 0 for player 1
+        assert np.array_equal(p0_hero_pattern, p1_opp0_pattern), \
+            "Player 0's hero view should equal Player 1's opponent 0 view"
+
+        # Player 1's hero pattern lines should match Player 0's opponent pattern lines
+        p1_hero_pattern = obs_p1["hero_pattern_lines"]
+        p0_opp0_pattern = obs_p0["opponent_pattern_lines"][0]  # Opponent 0 for player 0
+        assert np.array_equal(p1_hero_pattern, p0_opp0_pattern), \
+            "Player 1's hero view should equal Player 0's opponent 0 view"
+
+        # Scores should also be swapped
+        assert obs_p0["hero_score"] == obs_p1["opponent_scores"][0]
+        assert obs_p1["hero_score"] == obs_p0["opponent_scores"][0]

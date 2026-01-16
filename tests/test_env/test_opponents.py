@@ -22,7 +22,7 @@ class TestRandomOpponent:
         opponent = RandomOpponent(seed=123)
 
         legal_actions = state.get_legal_actions()
-        action = opponent.select_action(state, legal_actions)
+        action = opponent.select_action(state, legal_actions, player_idx=0)
 
         assert isinstance(action, Action)
 
@@ -32,7 +32,7 @@ class TestRandomOpponent:
         opponent = RandomOpponent(seed=123)
 
         legal_actions = state.get_legal_actions()
-        action = opponent.select_action(state, legal_actions)
+        action = opponent.select_action(state, legal_actions, player_idx=0)
 
         assert action in legal_actions
 
@@ -42,7 +42,7 @@ class TestRandomOpponent:
         opponent = RandomOpponent(seed=123)
 
         with pytest.raises(ValueError, match="No legal actions"):
-            opponent.select_action(state, [])
+            opponent.select_action(state, [], player_idx=0)
 
     def test_select_action_reproducible_with_seed(self):
         """Test that same seed produces same action sequence."""
@@ -52,8 +52,8 @@ class TestRandomOpponent:
         opponent1 = RandomOpponent(seed=123)
         opponent2 = RandomOpponent(seed=123)
 
-        actions1 = [opponent1.select_action(state, legal_actions) for _ in range(10)]
-        actions2 = [opponent2.select_action(state, legal_actions) for _ in range(10)]
+        actions1 = [opponent1.select_action(state, legal_actions, player_idx=0) for _ in range(10)]
+        actions2 = [opponent2.select_action(state, legal_actions, player_idx=0) for _ in range(10)]
 
         assert actions1 == actions2
 
@@ -73,7 +73,7 @@ class TestAgentOpponent:
         opponent = AgentOpponent(agent)
 
         legal_actions = state.get_legal_actions()
-        action = opponent.select_action(state, legal_actions)
+        action = opponent.select_action(state, legal_actions, player_idx=1)
 
         assert isinstance(action, Action)
         assert action in legal_actions
@@ -94,13 +94,13 @@ class TestSelfPlayOpponent:
         num_factories = 5
 
         # Create a simple policy that always selects first legal action
-        def simple_policy(state, legal_mask):
+        def simple_policy(state, legal_mask, player_idx):
             return np.argmax(legal_mask)
 
         opponent = SelfPlayOpponent(simple_policy, num_factories=num_factories)
 
         legal_actions = state.get_legal_actions()
-        action = opponent.select_action(state, legal_actions)
+        action = opponent.select_action(state, legal_actions, player_idx=0)
 
         assert isinstance(action, Action)
         assert action in legal_actions
@@ -112,14 +112,14 @@ class TestSelfPlayOpponent:
 
         rng = np.random.default_rng(seed=789)
 
-        def random_policy(state, legal_mask):
+        def random_policy(state, legal_mask, player_idx):
             legal_indices = np.where(legal_mask)[0]
             return rng.choice(legal_indices)
 
         opponent = SelfPlayOpponent(random_policy, num_factories=num_factories)
 
         legal_actions = state.get_legal_actions()
-        action = opponent.select_action(state, legal_actions)
+        action = opponent.select_action(state, legal_actions, player_idx=0)
 
         assert isinstance(action, Action)
         assert action in legal_actions
@@ -131,14 +131,14 @@ class TestSelfPlayOpponent:
 
         received_masks = []
 
-        def capture_policy(state, legal_mask):
+        def capture_policy(state, legal_mask, player_idx):
             received_masks.append(legal_mask.copy())
             return np.argmax(legal_mask)
 
         opponent = SelfPlayOpponent(capture_policy, num_factories=num_factories)
 
         legal_actions = state.get_legal_actions()
-        opponent.select_action(state, legal_actions)
+        opponent.select_action(state, legal_actions, player_idx=0)
 
         # Verify mask shape
         assert len(received_masks) == 1
@@ -156,8 +156,35 @@ class TestSelfPlayOpponent:
 
     def test_reset_is_noop(self):
         """Test that reset doesn't raise."""
-        def dummy_policy(state, legal_mask):
+        def dummy_policy(state, legal_mask, player_idx):
             return 0
 
         opponent = SelfPlayOpponent(dummy_policy, num_factories=5)
         opponent.reset()  # Should not raise
+
+    def test_player_idx_passed_to_policy(self):
+        """Test that correct player_idx is passed to policy function."""
+        state = GameState(num_players=2, seed=42)
+        num_factories = 5
+
+        received_player_indices = []
+
+        def tracking_policy(state, legal_mask, player_idx):
+            received_player_indices.append(player_idx)
+            return np.argmax(legal_mask)
+
+        opponent = SelfPlayOpponent(tracking_policy, num_factories=num_factories)
+
+        legal_actions = state.get_legal_actions()
+
+        # Test with player 0
+        opponent.select_action(state, legal_actions, player_idx=0)
+        assert received_player_indices[-1] == 0
+
+        # Test with player 1
+        opponent.select_action(state, legal_actions, player_idx=1)
+        assert received_player_indices[-1] == 1
+
+        # Test with player 2 (3-player game)
+        opponent.select_action(state, legal_actions, player_idx=2)
+        assert received_player_indices[-1] == 2

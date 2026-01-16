@@ -384,6 +384,58 @@ class TestAzulEnvMultiPlayer:
         mask = env.get_legal_action_mask()
         assert np.any(mask)
 
+    def test_opponent_receives_correct_player_idx(self):
+        """Test that opponent policy receives correct player_idx during gameplay."""
+        from azul.env.opponents import SelfPlayOpponent
+
+        received_player_indices = []
+
+        def tracking_policy(state, legal_mask, player_idx):
+            received_player_indices.append(player_idx)
+            # Return first legal action
+            return int(np.argmax(legal_mask))
+
+        opponent = SelfPlayOpponent(tracking_policy, num_factories=5)
+        env = AzulEnv(num_players=2, hero_player=0, opponent_policy=opponent)
+
+        # Reset - opponent (player 1) should NOT move yet since hero is player 0
+        env.reset(seed=42)
+
+        # Hero takes a turn
+        mask = env.get_legal_action_mask()
+        action = int(np.argmax(mask))
+        env.step(action)
+
+        # Opponent (player 1) should have been called with player_idx=1
+        assert 1 in received_player_indices, f"Expected player 1, got {received_player_indices}"
+
+        # Verify opponent was called with correct index
+        for idx in received_player_indices:
+            assert idx == 1, f"Opponent should only be called as player 1, got {idx}"
+
+    def test_opponent_receives_correct_player_idx_hero_player_1(self):
+        """Test opponent gets correct player_idx when hero is player 1."""
+        from azul.env.opponents import SelfPlayOpponent
+
+        received_player_indices = []
+
+        def tracking_policy(state, legal_mask, player_idx):
+            received_player_indices.append(player_idx)
+            return int(np.argmax(legal_mask))
+
+        opponent = SelfPlayOpponent(tracking_policy, num_factories=5)
+        env = AzulEnv(num_players=2, hero_player=1, opponent_policy=opponent)
+
+        # Reset - opponent (player 0) should move first
+        env.reset(seed=42)
+
+        # During reset, opponent (player 0) should have moved
+        assert 0 in received_player_indices, f"Expected player 0 in reset, got {received_player_indices}"
+
+        # All opponent calls should be for player 0
+        for idx in received_player_indices:
+            assert idx == 0, f"Opponent should only be called as player 0, got {idx}"
+
 
 class TestAzulEnvGymnasiumCompliance:
     """Tests for Gymnasium API compliance."""

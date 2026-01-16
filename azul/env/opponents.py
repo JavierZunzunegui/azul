@@ -18,7 +18,7 @@ class OpponentPolicy(ABC):
 
     @abstractmethod
     def select_action(
-        self, state: "GameState", legal_actions: list["Action"]
+        self, state: "GameState", legal_actions: list["Action"], player_idx: int
     ) -> "Action":
         """
         Select action given state and legal actions.
@@ -26,6 +26,7 @@ class OpponentPolicy(ABC):
         Args:
             state: Current game state
             legal_actions: List of legal actions
+            player_idx: Index of the player selecting the action
 
         Returns:
             Selected action
@@ -49,7 +50,7 @@ class RandomOpponent(OpponentPolicy):
         self.rng = random.Random(seed)
 
     def select_action(
-        self, state: "GameState", legal_actions: list["Action"]
+        self, state: "GameState", legal_actions: list["Action"], player_idx: int
     ) -> "Action":
         """Select random legal action."""
         if not legal_actions:
@@ -74,7 +75,7 @@ class AgentOpponent(OpponentPolicy):
         self.agent = agent
 
     def select_action(
-        self, state: "GameState", legal_actions: list["Action"]
+        self, state: "GameState", legal_actions: list["Action"], player_idx: int
     ) -> "Action":
         """Delegate to wrapped agent."""
         return self.agent.select_action(state, legal_actions)
@@ -88,27 +89,27 @@ class SelfPlayOpponent(OpponentPolicy):
     """
     Uses a policy function for self-play training.
 
-    The policy function takes the game state and legal action mask,
+    The policy function takes the game state, legal action mask, and player index,
     and returns an action index.
     """
 
     def __init__(
         self,
-        policy_fn: Callable[["GameState", npt.NDArray[np.bool_]], int],
+        policy_fn: Callable[["GameState", npt.NDArray[np.bool_], int], int],
         num_factories: int = 9,
     ) -> None:
         """
         Initialize self-play opponent.
 
         Args:
-            policy_fn: Function that takes (state, legal_mask) and returns action index
+            policy_fn: Function that takes (state, legal_mask, player_idx) and returns action index
             num_factories: Number of factories (for action space size)
         """
         self.policy_fn = policy_fn
         self.num_factories = num_factories
 
     def select_action(
-        self, state: "GameState", legal_actions: list["Action"]
+        self, state: "GameState", legal_actions: list["Action"], player_idx: int
     ) -> "Action":
         """
         Select action using policy function.
@@ -125,7 +126,7 @@ class SelfPlayOpponent(OpponentPolicy):
             legal_mask[idx] = True
 
         # Get action index from policy
-        action_idx = self.policy_fn(state, legal_mask)
+        action_idx = self.policy_fn(state, legal_mask, player_idx)
 
         # Convert back to Action
         return Action.from_index(action_idx, self.num_factories)

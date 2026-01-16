@@ -244,7 +244,9 @@ class AzulEnv(gymnasium.Env):
                 break
 
             # Select action using opponent policy
-            action = self.opponent_policy.select_action(self.state, legal_actions)
+            action = self.opponent_policy.select_action(
+                self.state, legal_actions, self.state.current_player
+            )
 
             # Apply action
             self.state.apply_action(action)

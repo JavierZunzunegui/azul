@@ -163,8 +163,8 @@ class Evaluator:
             Dict with win_rate, mean_reward, mean_score for self-play
         """
         # Create deterministic policy for self-play opponent
-        def self_play_policy_fn(state, legal_mask):
-            obs = self.obs_builder.build(state, hero_player=0)
+        def self_play_policy_fn(state, legal_mask, player_idx):
+            obs = self.obs_builder.build(state, hero_player=player_idx)
             obs_tensors = self._dict_to_tensors(obs)
 
             # Pad legal mask to full action space
