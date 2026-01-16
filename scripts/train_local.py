@@ -76,6 +76,11 @@ def parse_args():
         "--resume", type=str, default=None, help="Resume from checkpoint path"
     )
 
+    # Logging
+    parser.add_argument(
+        "--log-dir", type=str, default="runs", help="TensorBoard log directory"
+    )
+
     # Device
     parser.add_argument(
         "--device",
@@ -126,7 +131,7 @@ def main():
     evaluator = Evaluator(num_players=args.players, device=device, seed=args.seed)
 
     # Create trainer
-    trainer = PPOTrainer(network, config, checkpoint_manager, evaluator)
+    trainer = PPOTrainer(network, config, checkpoint_manager, evaluator, args.log_dir)
 
     # Resume if specified
     if args.resume:
@@ -150,6 +155,7 @@ def main():
     print(f"Players: {config.num_players}")
     print(f"Device: {device}")
     print(f"Checkpoint dir: {args.checkpoint_dir}")
+    print(f"TensorBoard log dir: {args.log_dir}")
     print("=" * 60 + "\n")
 
     # Train
@@ -167,6 +173,7 @@ def main():
             {},  # Empty metrics
             trainer.total_steps,
         )
+        trainer.close()
         print("Checkpoint saved. Exiting.")
         sys.exit(0)
 

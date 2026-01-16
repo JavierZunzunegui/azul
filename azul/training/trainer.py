@@ -7,6 +7,7 @@ from typing import Dict, Optional
 import numpy as np
 import torch
 import torch.nn.functional as F
+from torch.utils.tensorboard import SummaryWriter
 
 from azul.env.azul_env import AzulEnv
 from azul.env.observation import ObservationBuilder
@@ -69,6 +70,7 @@ class PPOTrainer:
         config: PPOConfig,
         checkpoint_manager: CheckpointManager,
         evaluator: Evaluator,
+        log_dir: Optional[str] = None,
     ):
         """
         Initialize PPO trainer.
@@ -78,11 +80,17 @@ class PPOTrainer:
             config: Training configuration
             checkpoint_manager: Checkpoint manager for saving/loading
             evaluator: Evaluator for measuring performance
+            log_dir: Directory for TensorBoard logs (None to disable)
         """
         self.network = network.to(config.device)
         self.config = config
         self.checkpoint_manager = checkpoint_manager
         self.evaluator = evaluator
+
+        # TensorBoard logging
+        self.writer: Optional[SummaryWriter] = None
+        if log_dir is not None:
+            self.writer = SummaryWriter(log_dir)
 
         # Optimizer
         self.optimizer = torch.optim.Adam(
@@ -161,6 +169,9 @@ class PPOTrainer:
 
             # 8. Clear buffer
             self.experience_buffer.clear()
+
+        # Close TensorBoard writer
+        self.close()
 
     def _collect_trajectories(self) -> Dict[str, float]:
         """
@@ -291,6 +302,11 @@ class PPOTrainer:
                 - train/entropy
                 - train/clip_fraction
                 - train/learning_rate
+                - train/kl_divergence
+                - train/grad_norm
+                - train/explained_variance
+                - train/advantage_mean
+                - train/advantage_std
         """
         self.network.train()
 
@@ -298,6 +314,12 @@ class PPOTrainer:
         value_losses = []
         entropies = []
         clip_fractions = []
+        kl_divergences = []
+        grad_norms = []
+
+        # Collect all values and returns for explained variance
+        all_values = []
+        all_returns = []
 
         for epoch in range(self.config.num_epochs):
             for batch in self.experience_buffer.get_batches(
@@ -320,6 +342,10 @@ class PPOTrainer:
                 # Compute ratio
                 ratio = torch.exp(new_log_probs - batch["old_log_probs"])
 
+                # KL divergence (approx): mean(old_log_prob - new_log_prob)
+                kl_div = (batch["old_log_probs"] - new_log_probs).mean()
+                kl_divergences.append(kl_div.item())
+
                 # PPO policy loss
                 advantages = batch["advantages"]
                 surr1 = ratio * advantages
@@ -337,6 +363,11 @@ class PPOTrainer:
                 values = values.squeeze(-1)
                 value_loss = F.mse_loss(values, batch["returns"])
 
+                # Collect for explained variance (first epoch only)
+                if epoch == 0:
+                    all_values.append(values.detach())
+                    all_returns.append(batch["returns"])
+
                 # Combined loss
                 loss = (
                     policy_loss
@@ -347,9 +378,10 @@ class PPOTrainer:
                 # Optimize
                 self.optimizer.zero_grad()
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(
+                grad_norm = torch.nn.utils.clip_grad_norm_(
                     self.network.parameters(), self.config.max_grad_norm
                 )
+                grad_norms.append(grad_norm.item())
                 self.optimizer.step()
 
                 # Track metrics
@@ -368,12 +400,36 @@ class PPOTrainer:
                 )
                 clip_fractions.append(clip_fraction.item())
 
+        # Compute explained variance: 1 - Var(returns - values) / Var(returns)
+        all_values_t = torch.cat(all_values)
+        all_returns_t = torch.cat(all_returns)
+        returns_var = all_returns_t.var()
+        if returns_var > 1e-8:
+            ev_tensor = 1 - (all_returns_t - all_values_t).var() / returns_var
+            explained_var = float(ev_tensor.item())
+        else:
+            explained_var = 0.0
+
+        # Advantage statistics (from buffer, first batch)
+        first_batch = next(
+            self.experience_buffer.get_batches(
+                self.config.batch_size, self.config.device
+            )
+        )
+        adv_mean = float(first_batch["advantages"].mean().item())
+        adv_std = float(first_batch["advantages"].std().item())
+
         return {
             "train/policy_loss": np.mean(policy_losses),
             "train/value_loss": np.mean(value_losses),
             "train/entropy": np.mean(entropies),
             "train/clip_fraction": np.mean(clip_fractions),
             "train/learning_rate": self.config.learning_rate,
+            "train/kl_divergence": np.mean(kl_divergences),
+            "train/grad_norm": np.mean(grad_norms),
+            "train/explained_variance": explained_var,
+            "train/advantage_mean": adv_mean,
+            "train/advantage_std": adv_std,
         }
 
     def _update_opponent(self) -> None:
@@ -478,7 +534,7 @@ class PPOTrainer:
         eval_metrics: Dict[str, float],
     ) -> None:
         """
-        Log metrics to console.
+        Log metrics to console and TensorBoard.
 
         Args:
             iteration: Current iteration number
@@ -500,6 +556,20 @@ class PPOTrainer:
             for key, value in eval_metrics.items():
                 print(f"{key}: {value:.4f}")
 
+        # TensorBoard logging
+        if self.writer is not None:
+            step = iteration + 1
+            self.writer.add_scalar("steps/total", self.total_steps, step)
+
+            for key, value in collection_metrics.items():
+                self.writer.add_scalar(key, value, step)
+
+            for key, value in training_metrics.items():
+                self.writer.add_scalar(key, value, step)
+
+            for key, value in eval_metrics.items():
+                self.writer.add_scalar(key, value, step)
+
     def load_checkpoint(self, checkpoint_path: Path) -> None:
         """
         Load checkpoint and resume training.
@@ -517,3 +587,8 @@ class PPOTrainer:
 
         # Recreate environment (opponent network was updated)
         self.env = self._create_env()
+
+    def close(self) -> None:
+        """Close resources (TensorBoard writer)."""
+        if self.writer is not None:
+            self.writer.close()

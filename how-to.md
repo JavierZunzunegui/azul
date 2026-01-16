@@ -323,12 +323,45 @@ python scripts/train_local.py --help
 - `--lr RATE`: Learning rate (default: 0.0003)
 - `--batch-size N`: Batch size (default: 256)
 - `--checkpoint-dir DIR`: Where to save checkpoints (default: `checkpoints/`)
+- `--log-dir DIR`: TensorBoard log directory (default: `runs/`)
 - `--resume PATH`: Resume from a checkpoint
 
 **Checkpoints:**
 - Saved every 100 iterations to `checkpoints/checkpoint_NNNNNN.pt`
 - Last 5 checkpoints are kept (older ones auto-deleted)
 - Ctrl+C saves a checkpoint before exiting
+
+### Monitoring with TensorBoard
+
+Training metrics are logged to TensorBoard for visualization:
+
+```bash
+# Start TensorBoard (in a separate terminal)
+tensorboard --logdir runs/
+
+# Then open http://localhost:6006 in your browser
+```
+
+**Logged metrics:**
+
+| Category | Metric | Description |
+|----------|--------|-------------|
+| Collection | `collect/win_rate` | Win rate during self-play |
+| Collection | `collect/mean_episode_reward` | Average reward per episode |
+| Collection | `collect/mean_episode_length` | Average turns per game |
+| Training | `train/policy_loss` | Actor loss |
+| Training | `train/value_loss` | Critic loss |
+| Training | `train/entropy` | Policy entropy (exploration) |
+| Training | `train/kl_divergence` | Policy update stability |
+| Training | `train/explained_variance` | Value function quality |
+| Training | `train/grad_norm` | Gradient magnitude |
+| Evaluation | `eval/win_rate_vs_random` | Win rate against random agent |
+| Evaluation | `eval/win_rate_vs_self` | Win rate in self-play eval |
+
+**Diagnostic tips:**
+- `explained_variance` should increase toward 1.0 as training progresses
+- `kl_divergence` spikes indicate unstable updates (consider lowering learning rate)
+- `entropy` dropping too fast suggests premature convergence
 
 ### Playing Against Trained AI
 
