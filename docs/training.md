@@ -4,6 +4,8 @@
 
 Implement the complete training infrastructure (Section 5 from docs/plan.md) using PPO (Proximal Policy Optimization) algorithm with self-play opponents. This will enable training the existing AzulNetwork (320K params, actor-critic architecture) to play Azul competitively.
 
+**Network Architecture**: See [azul_network_architecture.png](azul_network_architecture.png) for a visual diagram of the AzulNetwork structure showing all encoder branches, the shared trunk, and policy/value heads.
+
 ## User Requirements (Confirmed)
 
 - **Algorithm**: PPO (Proximal Policy Optimization) - stable, sample-efficient, industry standard
