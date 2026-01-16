@@ -340,6 +340,9 @@ Training metrics are logged to TensorBoard for visualization:
 tensorboard --logdir runs/
 
 # Then open http://localhost:6006 in your browser
+
+# Or analyze metrics from command line
+python scripts/inspect_tensorboard.py
 ```
 
 **Logged metrics:**
