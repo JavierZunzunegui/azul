@@ -1,4 +1,4 @@
-# Implementation Plan: PPO Training Infrastructure for Azul RL Agent
+# PPO Training Infrastructure for Azul RL Agent
 
 ## Overview
 
@@ -152,25 +152,25 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 
 ## Implementation Order
 
-1. **ExperienceBuffer** (~200 lines, 2-3 hours)
+1. **ExperienceBuffer**
    - Implement Experience dataclass
    - Implement buffer with add/clear methods
    - Implement GAE computation (critical algorithm)
    - Implement batch generator
    - Write unit tests
 
-2. **CheckpointManager** (~100 lines, 1 hour)
+2. **CheckpointManager**
    - Implement save/load functionality
    - Implement auto-cleanup
    - Test save/restore cycle
 
-3. **Evaluator** (~150 lines, 1-2 hours)
+3. **Evaluator**
    - Implement evaluation vs RandomOpponent
    - Implement self-play evaluation
    - Ensure deterministic behavior
    - Test evaluation metrics
 
-4. **PPOTrainer** (~400 lines, 3-4 hours)
+4. **PPOTrainer**
    - Implement PPOConfig dataclass
    - Implement __init__ and component creation
    - Implement _create_env with SelfPlayOpponent
@@ -180,31 +180,29 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
    - Implement metrics logging
    - Main train() loop
 
-5. **Training Script** (~150 lines, 1 hour)
+5. **Training Script**
    - CLI argument parsing
    - Component initialization
    - Training loop with progress bars
    - Interrupt handling
    - Resume support
 
-6. **Testing & Validation** (2-3 hours)
+6. **Testing & Validation**
    - Unit tests for ExperienceBuffer
    - Integration test: 10 iteration training run
    - Verify checkpoint save/load works
    - Verify metrics are logged correctly
    - Memory profiling
 
-**Total Estimated Time**: 10-16 hours
-
 ## Critical Files
 
 **New Files to Create**:
 1. `azul/training/__init__.py` - Package init (exports)
-2. `azul/training/experience_buffer.py` - Experience storage and GAE (~200 lines)
-3. `azul/training/trainer.py` - PPO trainer (~400 lines)
-4. `azul/training/checkpoints.py` - Checkpoint manager (~100 lines)
-5. `azul/training/evaluator.py` - Agent evaluator (~150 lines)
-6. `scripts/train_local.py` - Training entry point (~150 lines)
+2. `azul/training/experience_buffer.py` - Experience storage and GAE
+3. `azul/training/trainer.py` - PPO trainer
+4. `azul/training/checkpoints.py` - Checkpoint manager
+5. `azul/training/evaluator.py` - Agent evaluator
+6. `scripts/train_local.py` - Training entry point
 
 **Existing Files Referenced** (no changes needed):
 - `azul/models/shared_network.py` - AzulNetwork (actor-critic, 320K params)
@@ -308,7 +306,6 @@ After implementation, verify end-to-end:
    ```
    - Should see policy/value losses decrease
    - Should see win rate vs random increase above 0.5
-   - Should take ~10-20 minutes on CPU, ~2-5 minutes on GPU
 
 ## Expected Behavior
 
