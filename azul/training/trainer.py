@@ -181,7 +181,8 @@ class PPOTrainer:
             Dict with collection metrics:
                 - collect/mean_episode_reward
                 - collect/mean_episode_length
-                - collect/win_rate
+                - collect/win_rate (solo wins only, excludes draws)
+                - collect/draw_rate (ties where hero shares victory)
                 - collect/episodes
         """
         self.network.eval()
@@ -191,6 +192,7 @@ class PPOTrainer:
         episode_rewards = []
         episode_lengths = []
         wins = 0
+        draws = 0
 
         obs, info = self.env.reset()
         episode_reward = 0.0
@@ -251,6 +253,8 @@ class PPOTrainer:
                 episode_lengths.append(episode_length)
                 if next_info.get("hero_won", False):
                     wins += 1
+                if next_info.get("hero_draw", False):
+                    draws += 1
 
                 obs, info = self.env.reset()
                 episode_reward = 0.0
@@ -272,6 +276,9 @@ class PPOTrainer:
             ),
             "collect/win_rate": float(
                 wins / episodes_completed if episodes_completed > 0 else 0.0
+            ),
+            "collect/draw_rate": float(
+                draws / episodes_completed if episodes_completed > 0 else 0.0
             ),
             "collect/episodes": float(episodes_completed),
         }

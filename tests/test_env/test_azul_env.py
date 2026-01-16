@@ -334,6 +334,52 @@ class TestAzulEnvEpisode:
         assert "winners" in info
         assert "final_scores" in info
         assert "hero_won" in info
+        assert "hero_draw" in info
+
+    def test_hero_won_and_draw_semantics(self):
+        """Test that hero_won is True only for solo wins, hero_draw only for ties."""
+        env = AzulEnv()
+
+        # Run many episodes to get various outcomes
+        solo_win_count = 0
+        draw_count = 0
+        loss_count = 0
+
+        for seed in range(50):
+            env.reset(seed=seed)
+            terminated = False
+            info = {}
+
+            while not terminated:
+                mask = env.get_legal_action_mask()
+                legal_indices = np.where(mask)[0]
+                action = np.random.choice(legal_indices)
+                _, _, terminated, _, info = env.step(action)
+
+            winners = info["winners"]
+            hero_won = info["hero_won"]
+            hero_draw = info["hero_draw"]
+
+            # Verify semantics
+            if env.hero_player in winners:
+                if len(winners) == 1:
+                    # Solo win
+                    assert hero_won is True, "hero_won should be True for solo win"
+                    assert hero_draw is False, "hero_draw should be False for solo win"
+                    solo_win_count += 1
+                else:
+                    # Tie
+                    assert hero_won is False, "hero_won should be False for tie"
+                    assert hero_draw is True, "hero_draw should be True for tie"
+                    draw_count += 1
+            else:
+                # Loss
+                assert hero_won is False, "hero_won should be False for loss"
+                assert hero_draw is False, "hero_draw should be False for loss"
+                loss_count += 1
+
+            # hero_won and hero_draw should never both be True
+            assert not (hero_won and hero_draw), "hero_won and hero_draw cannot both be True"
 
     def test_multiple_episodes(self):
         """Test running multiple episodes."""

@@ -170,11 +170,14 @@ class AzulEnv(gymnasium.Env):
         }
 
         if terminated:
-            info["winners"] = self.state.get_winners()
+            winners = self.state.get_winners()
+            info["winners"] = winners
             info["final_scores"] = [
                 board.score for board in self.state.player_boards
             ]
-            info["hero_won"] = self.hero_player in self.state.get_winners()
+            hero_in_winners = self.hero_player in winners
+            info["hero_won"] = hero_in_winners and len(winners) == 1  # Solo win only
+            info["hero_draw"] = hero_in_winners and len(winners) > 1  # Tie
 
         # Render if in human mode
         if self.render_mode == "human":

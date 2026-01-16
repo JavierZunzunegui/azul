@@ -51,9 +51,11 @@ class Evaluator:
         Returns:
             Dict with metrics:
                 - eval/win_rate_vs_random
+                - eval/draw_rate_vs_random
                 - eval/mean_reward_vs_random
                 - eval/mean_score_vs_random
                 - eval/win_rate_vs_self
+                - eval/draw_rate_vs_self
                 - eval/mean_reward_vs_self
                 - eval/mean_score_vs_self
                 - eval/mean_episode_length
@@ -102,6 +104,7 @@ class Evaluator:
         )
 
         wins = 0
+        draws = 0
         total_reward = 0.0
         total_score = 0.0
         total_episode_length = 0
@@ -138,12 +141,15 @@ class Evaluator:
 
             if info.get("hero_won", False):
                 wins += 1
+            if info.get("hero_draw", False):
+                draws += 1
             total_reward += episode_reward
             total_score += info["hero_score"]
             total_episode_length += episode_length
 
         return {
             f"eval/win_rate_vs_{opponent_name}": wins / num_episodes,
+            f"eval/draw_rate_vs_{opponent_name}": draws / num_episodes,
             f"eval/mean_reward_vs_{opponent_name}": total_reward / num_episodes,
             f"eval/mean_score_vs_{opponent_name}": total_score / num_episodes,
             "eval/mean_episode_length": total_episode_length / num_episodes,
@@ -194,6 +200,7 @@ class Evaluator:
         )
 
         wins = 0
+        draws = 0
         total_reward = 0.0
         total_score = 0.0
 
@@ -227,11 +234,14 @@ class Evaluator:
 
             if info.get("hero_won", False):
                 wins += 1
+            if info.get("hero_draw", False):
+                draws += 1
             total_reward += episode_reward
             total_score += info["hero_score"]
 
         return {
             "eval/win_rate_vs_self": wins / num_episodes,
+            "eval/draw_rate_vs_self": draws / num_episodes,
             "eval/mean_reward_vs_self": total_reward / num_episodes,
             "eval/mean_score_vs_self": total_score / num_episodes,
         }
