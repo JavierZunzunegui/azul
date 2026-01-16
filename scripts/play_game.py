@@ -186,7 +186,7 @@ def play_game(
     return winners, final_scores
 
 
-def main():
+def main() -> None:
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Play Azul game")
     parser.add_argument(
@@ -262,6 +262,7 @@ def main():
     # Build player_checkpoint_ids for neural network players
     player_checkpoint_ids: dict[int, int] | None = None
     if recorder is not None and checkpoint_path_str is not None:
+        assert checkpoint_iteration is not None  # Must exist if checkpoint was loaded
         checksum = GameRecorder.compute_checksum(checkpoint_path_str)
         checkpoint_id = recorder.get_or_create_checkpoint(
             checkpoint_iteration, checkpoint_path_str, checksum
@@ -276,7 +277,7 @@ def main():
     try:
         if args.games == 1:
             play_game(args.players, args.seed, not args.quiet, args.human, recorder, neural_network, player_checkpoint_ids)
-            if args.record:
+            if recorder is not None:
                 print(f"\nGame recorded to database ({recorder.get_game_count()} total games)")
         else:
             # Play multiple games and collect statistics
@@ -307,7 +308,7 @@ def main():
                 avg_score = total_scores[i] / args.games
                 print(f"Player {i:<3} {wins[i]:<10.1f} {win_rate:<11.1f}% {avg_score:<11.1f}")
 
-            if args.record:
+            if recorder is not None:
                 print(f"\n{args.games} games recorded to database ({recorder.get_game_count()} total games)")
     finally:
         if recorder is not None:

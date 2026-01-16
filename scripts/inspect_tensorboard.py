@@ -10,7 +10,7 @@ If no path is provided, searches for the latest event file in runs/
 
 import os
 import sys
-from tensorboard.backend.event_processing import event_accumulator
+from tensorboard.backend.event_processing import event_accumulator  # type: ignore[import-untyped]
 
 
 def analyze_metrics(event_file_path):

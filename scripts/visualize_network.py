@@ -49,7 +49,7 @@ def main():
 
     # Generate visualization
     print("Generating network diagram...")
-    model_graph = draw_graph(
+    draw_graph(
         model,
         input_data=(dummy_obs,),  # Pass as tuple of positional args
         expand_nested=True,
@@ -61,7 +61,7 @@ def main():
     )
 
     print("Network diagram saved as 'azul_network_architecture.gv.png'")
-    print(f"Graphviz source saved as 'azul_network_architecture.gv'")
+    print("Graphviz source saved as 'azul_network_architecture.gv'")
 
 
 if __name__ == "__main__":
