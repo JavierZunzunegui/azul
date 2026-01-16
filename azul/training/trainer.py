@@ -430,6 +430,21 @@ class PPOTrainer:
             "train/explained_variance": explained_var,
             "train/advantage_mean": adv_mean,
             "train/advantage_std": adv_std,
+            # Hyperparameters
+            "config/gamma": self.config.gamma,
+            "config/gae_lambda": self.config.gae_lambda,
+            "config/clip_epsilon": self.config.clip_epsilon,
+            "config/value_loss_coef": self.config.value_loss_coef,
+            "config/entropy_coef": self.config.entropy_coef,
+            "config/max_grad_norm": self.config.max_grad_norm,
+            "config/steps_per_iteration": float(self.config.steps_per_iteration),
+            "config/num_epochs": float(self.config.num_epochs),
+            "config/batch_size": float(self.config.batch_size),
+            "config/opponent_update_freq": float(self.config.opponent_update_freq),
+            "config/eval_frequency": float(self.config.eval_frequency),
+            "config/eval_episodes": float(self.config.eval_episodes),
+            "config/num_players": float(self.config.num_players),
+            "config/seed": float(self.config.seed),
         }
 
     def _update_opponent(self) -> None:
