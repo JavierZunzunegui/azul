@@ -86,12 +86,20 @@ class AzulEnv(gymnasium.Env):
 
         Args:
             seed: Random seed for this episode
-            options: Additional options (unused)
+            options: Additional options. Supports:
+                - hero_player: Change which player the RL agent controls
 
         Returns:
             Tuple of (observation, info)
         """
         super().reset(seed=seed)
+
+        # Allow changing hero_player via options
+        if options and "hero_player" in options:
+            new_hero = options["hero_player"]
+            if new_hero < 0 or new_hero >= self.num_players:
+                raise ValueError(f"hero_player must be in [0, {self.num_players - 1}]")
+            self.hero_player = new_hero
 
         # Use provided seed or fall back to instance seed
         game_seed = seed if seed is not None else self._seed

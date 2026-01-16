@@ -113,6 +113,9 @@ class PPOTrainer:
         self.last_obs: Optional[Dict[str, np.ndarray]] = None
         self.last_done = True
 
+        # Alternate hero_player for symmetric self-play
+        self._current_hero_player = 0
+
         # Create environment
         self.env = self._create_env()
 
@@ -194,7 +197,10 @@ class PPOTrainer:
         wins = 0
         draws = 0
 
-        obs, info = self.env.reset()
+        # Start with current hero_player (alternating for symmetric self-play)
+        obs, info = self.env.reset(
+            options={"hero_player": self._current_hero_player}
+        )
         episode_reward = 0.0
         episode_length = 0
 
@@ -256,7 +262,13 @@ class PPOTrainer:
                 if next_info.get("hero_draw", False):
                     draws += 1
 
-                obs, info = self.env.reset()
+                # Alternate hero_player for symmetric self-play
+                self._current_hero_player = (
+                    self._current_hero_player + 1
+                ) % self.config.num_players
+                obs, info = self.env.reset(
+                    options={"hero_player": self._current_hero_player}
+                )
                 episode_reward = 0.0
                 episode_length = 0
             else:
