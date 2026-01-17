@@ -199,7 +199,7 @@ class PPOTrainer:
 
         # Start with current hero_player (alternating for symmetric self-play)
         obs, info = self.env.reset(
-            options={"hero_player": self._current_hero_player}
+            seed=None, options={"hero_player": self._current_hero_player}
         )
         episode_reward = 0.0
         episode_length = 0
@@ -267,7 +267,7 @@ class PPOTrainer:
                     self._current_hero_player + 1
                 ) % self.config.num_players
                 obs, info = self.env.reset(
-                    options={"hero_player": self._current_hero_player}
+                    seed=None, options={"hero_player": self._current_hero_player}
                 )
                 episode_reward = 0.0
                 episode_length = 0

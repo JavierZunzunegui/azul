@@ -101,8 +101,14 @@ class AzulEnv(gymnasium.Env):
                 raise ValueError(f"hero_player must be in [0, {self.num_players - 1}]")
             self.hero_player = new_hero
 
-        # Use provided seed or fall back to instance seed
-        game_seed = seed if seed is not None else self._seed
+        # Generate game seed: use provided seed, or generate from Gymnasium's RNG
+        # Don't fall back to self._seed as that would make all episodes identical
+        if seed is not None:
+            game_seed = seed
+        else:
+            # Use Gymnasium's RNG (initialized by super().reset()) to generate unique seed
+            # Convert to Python int (numpy int64 not accepted by random.Random)
+            game_seed = int(self.np_random.integers(0, 2**31 - 1))
 
         # Create new game state
         self.state = GameState(self.num_players, seed=game_seed)
