@@ -463,7 +463,6 @@ class PPOTrainer:
             "config/eval_frequency": float(self.config.eval_frequency),
             "config/eval_episodes": float(self.config.eval_episodes),
             "config/num_players": float(self.config.num_players),
-            "config/seed": float(self.config.seed),
         }
 
     def _update_opponent(self) -> None:
