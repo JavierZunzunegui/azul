@@ -1,5 +1,6 @@
 """PPO trainer for Azul RL agent."""
 
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional
@@ -130,27 +131,31 @@ class PPOTrainer:
             self.current_iteration = iteration
 
             # 1. Collect trajectories
+            t0 = time.time()
             collection_metrics = self._collect_trajectories()
+            collect_time = time.time() - t0
 
-            # 2. Compute advantages
+            # 2. Compute advantages + 3. Train for K epochs
+            t0 = time.time()
             last_value = self._compute_last_value()
             self.experience_buffer.compute_returns_and_advantages(
                 last_value, self.config.gamma, self.config.gae_lambda
             )
-
-            # 3. Train for K epochs
             training_metrics = self._train_epochs()
+            train_time = time.time() - t0
 
             # 4. Update opponent network
             if (iteration + 1) % self.config.opponent_update_freq == 0:
                 self._update_opponent()
 
             # 5. Evaluate
+            t0 = time.time()
             eval_metrics = {}
             if (iteration + 1) % self.config.eval_frequency == 0:
                 eval_metrics = self.evaluator.evaluate(
                     self.network, self.config.eval_episodes
                 )
+            eval_time = time.time() - t0
 
             # 6. Checkpoint
             if (iteration + 1) % 100 == 0:
@@ -166,8 +171,15 @@ class PPOTrainer:
                 )
 
             # 7. Log metrics
+            timing_metrics = {
+                "time/collect": collect_time,
+                "time/train": train_time,
+                "time/eval": eval_time,
+                "time/total": collect_time + train_time + eval_time,
+            }
             self._log_metrics(
-                iteration, collection_metrics, training_metrics, eval_metrics
+                iteration, collection_metrics, training_metrics, eval_metrics,
+                timing_metrics
             )
 
             # 8. Clear buffer
@@ -565,6 +577,7 @@ class PPOTrainer:
         collection_metrics: Dict[str, float],
         training_metrics: Dict[str, float],
         eval_metrics: Dict[str, float],
+        timing_metrics: Dict[str, float],
     ) -> None:
         """
         Log metrics to console and TensorBoard.
@@ -574,6 +587,7 @@ class PPOTrainer:
             collection_metrics: Metrics from trajectory collection
             training_metrics: Metrics from training
             eval_metrics: Metrics from evaluation
+            timing_metrics: Timing metrics for each phase
         """
         print(f"\n=== Iteration {iteration + 1} ===")
         print(f"Total steps: {self.total_steps}")
@@ -589,6 +603,10 @@ class PPOTrainer:
             for key, value in eval_metrics.items():
                 print(f"{key}: {value:.4f}")
 
+        print("\n--- Timing ---")
+        for key, value in timing_metrics.items():
+            print(f"{key}: {value:.2f}s")
+
         # TensorBoard logging
         if self.writer is not None:
             step = iteration + 1
@@ -601,6 +619,9 @@ class PPOTrainer:
                 self.writer.add_scalar(key, value, step)
 
             for key, value in eval_metrics.items():
+                self.writer.add_scalar(key, value, step)
+
+            for key, value in timing_metrics.items():
                 self.writer.add_scalar(key, value, step)
 
     def load_checkpoint(self, checkpoint_path: Path) -> None:
