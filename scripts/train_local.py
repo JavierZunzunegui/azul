@@ -42,6 +42,12 @@ def parse_args():
     parser.add_argument(
         "--entropy-coef", type=float, default=0.01, help="Entropy coefficient"
     )
+    parser.add_argument(
+        "--score-differential-weight",
+        type=float,
+        default=0.01,
+        help="Per-turn score differential reward weight",
+    )
 
     # Environment
     parser.add_argument(
@@ -112,6 +118,7 @@ def main():
         clip_epsilon=args.clip_epsilon,
         value_loss_coef=args.value_loss_coef,
         entropy_coef=args.entropy_coef,
+        score_differential_weight=args.score_differential_weight,
         steps_per_iteration=args.steps_per_iter,
         num_epochs=args.num_epochs,
         batch_size=args.batch_size,
@@ -158,6 +165,7 @@ def main():
     print(f"Clip epsilon: {config.clip_epsilon}")
     print(f"Value loss coef: {config.value_loss_coef}")
     print(f"Entropy coef: {config.entropy_coef}")
+    print(f"Score differential weight: {config.score_differential_weight}")
     print(f"Max grad norm: {config.max_grad_norm}")
     print(f"Opponent update freq: {config.opponent_update_freq}")
     print(f"Eval frequency: {config.eval_frequency}")

@@ -13,6 +13,7 @@ from torch.utils.tensorboard import SummaryWriter
 from azul.env.azul_env import AzulEnv
 from azul.env.observation import ObservationBuilder, observation_to_tensors
 from azul.env.opponents import SelfPlayOpponent
+from azul.env.reward import RewardConfig
 from azul.game.constants import FACTORIES_BY_PLAYER_COUNT
 from azul.models.shared_network import AzulNetwork
 from azul.training.checkpoints import CheckpointManager
@@ -34,6 +35,9 @@ class PPOConfig:
     value_loss_coef: float = 0.5  # Value loss weight
     entropy_coef: float = 0.01  # Entropy bonus
     max_grad_norm: float = 0.5  # Gradient clipping
+
+    # Reward shaping
+    score_differential_weight: float = 0.01
 
     # Training
     steps_per_iteration: int = 2048  # ~1-2 games @ 2 players
@@ -475,6 +479,7 @@ class PPOTrainer:
             "config/eval_frequency": float(self.config.eval_frequency),
             "config/eval_episodes": float(self.config.eval_episodes),
             "config/num_players": float(self.config.num_players),
+            "config/score_differential_weight": self.config.score_differential_weight,
         }
 
     def _update_opponent(self) -> None:
@@ -518,11 +523,16 @@ class PPOTrainer:
 
         opponent = SelfPlayOpponent(opponent_policy_fn, num_factories)
 
+        reward_config = RewardConfig(
+            score_differential_weight=self.config.score_differential_weight,
+        )
+
         return AzulEnv(
             num_players=self.config.num_players,
             hero_player=0,
             opponent_policy=opponent,
             seed=self.config.seed,
+            reward_config=reward_config,
         )
 
     def _pad_legal_mask(self, legal_mask: np.ndarray) -> np.ndarray:
