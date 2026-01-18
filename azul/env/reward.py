@@ -38,8 +38,7 @@ class RewardCalculator:
 
     def compute(
         self,
-        prev_state: "GameState",
-        action: "Action",
+        prev_hero_score: int,
         new_state: "GameState",
         hero_player: int,
     ) -> float:
@@ -47,8 +46,7 @@ class RewardCalculator:
         Compute reward for a state transition.
 
         Args:
-            prev_state: State before action
-            action: Action taken (unused but available for shaped rewards)
+            prev_hero_score: Hero's score before action
             new_state: State after action
             hero_player: Index of the hero player
 
@@ -63,9 +61,8 @@ class RewardCalculator:
 
         # Score differential reward
         if self.config.score_differential_weight > 0:
-            prev_score = prev_state.player_boards[hero_player].score
             new_score = new_state.player_boards[hero_player].score
-            score_diff = new_score - prev_score
+            score_diff = new_score - prev_hero_score
 
             # Normalize by max score
             normalized_diff = score_diff / self.config.max_score_for_normalization

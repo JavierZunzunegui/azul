@@ -41,57 +41,45 @@ class TestRewardComputeNonTerminal:
         state = GameState(num_players=2, seed=42)
         calc = RewardCalculator()
 
-        # Clone state (no score change)
-        prev_state = state.clone()
+        # No score change (both start at 0)
+        prev_hero_score = 0
         new_state = state.clone()
 
-        legal_actions = state.get_legal_actions()
-        if legal_actions:
-            reward = calc.compute(
-                prev_state, legal_actions[0], new_state, hero_player=0
-            )
-            # Should be very small or zero (no score change)
-            assert abs(reward) < 0.01
+        reward = calc.compute(prev_hero_score, new_state, hero_player=0)
+        # Should be zero (no score change)
+        assert reward == 0.0
 
     def test_score_differential_positive(self):
         """Test positive score differential reward."""
         state = GameState(num_players=2, seed=42)
         calc = RewardCalculator()
 
-        prev_state = state.clone()
+        prev_hero_score = 0
         new_state = state.clone()
 
         # Manually increase hero's score
         new_state.player_boards[0].score = 10
 
-        legal_actions = state.get_legal_actions()
-        if legal_actions:
-            reward = calc.compute(
-                prev_state, legal_actions[0], new_state, hero_player=0
-            )
-            # Score went up by 10, so reward should be positive
-            # 10 / 100 * 0.01 = 0.001
-            assert reward > 0
-            assert reward == pytest.approx(0.001)
+        reward = calc.compute(prev_hero_score, new_state, hero_player=0)
+        # Score went up by 10, so reward should be positive
+        # 10 / 100 * 0.01 = 0.001
+        assert reward > 0
+        assert reward == pytest.approx(0.001)
 
     def test_score_differential_negative(self):
         """Test negative score differential (floor penalties)."""
         state = GameState(num_players=2, seed=42)
         calc = RewardCalculator()
 
-        prev_state = state.clone()
+        prev_hero_score = 0
         new_state = state.clone()
 
         # Manually decrease hero's score
         new_state.player_boards[0].score = -5
 
-        legal_actions = state.get_legal_actions()
-        if legal_actions:
-            reward = calc.compute(
-                prev_state, legal_actions[0], new_state, hero_player=0
-            )
-            # Score went down by 5, so reward should be negative
-            assert reward < 0
+        reward = calc.compute(prev_hero_score, new_state, hero_player=0)
+        # Score went down by 5, so reward should be negative
+        assert reward < 0
 
     def test_zero_weight_disables_score_differential(self):
         """Test that zero weight disables score differential reward."""
@@ -99,19 +87,14 @@ class TestRewardComputeNonTerminal:
         calc = RewardCalculator(config)
 
         state = GameState(num_players=2, seed=42)
-        prev_state = state.clone()
         new_state = state.clone()
 
         # Change score
         new_state.player_boards[0].score = 100
 
-        legal_actions = state.get_legal_actions()
-        if legal_actions:
-            reward = calc.compute(
-                prev_state, legal_actions[0], new_state, hero_player=0
-            )
-            # Should be zero with zero weight
-            assert reward == 0.0
+        reward = calc.compute(0, new_state, hero_player=0)
+        # Should be zero with zero weight
+        assert reward == 0.0
 
 
 class TestRewardComputeTerminal:
@@ -207,7 +190,7 @@ class TestRewardIntegration:
 
         # Create terminal state
         state = GameState(num_players=2, seed=42)
-        prev_state = state.clone()
+        prev_hero_score = state.player_boards[0].score
 
         # Force terminal state
         board = state.player_boards[0]
@@ -217,8 +200,6 @@ class TestRewardIntegration:
         state.player_boards[1].score = 50
         state.phase = GamePhase.GAME_OVER
 
-        legal_actions = prev_state.get_legal_actions()
-        if legal_actions:
-            reward = calc.compute(prev_state, legal_actions[0], state, hero_player=0)
-            # Should return terminal win reward
-            assert reward == 1.0
+        reward = calc.compute(prev_hero_score, state, hero_player=0)
+        # Should return terminal win reward
+        assert reward == 1.0

@@ -154,8 +154,8 @@ class AzulEnv(gymnasium.Env):
         # Convert action index to Action object
         action_obj = Action.from_index(action, self.num_factories)
 
-        # Store previous state for reward calculation
-        prev_state = self.state.clone()
+        # Store hero's score before action for reward calculation
+        prev_hero_score = self.state.player_boards[self.hero_player].score
 
         # Apply hero's action
         self.state.apply_action(action_obj)
@@ -165,7 +165,7 @@ class AzulEnv(gymnasium.Env):
 
         # Compute reward
         reward = self.reward_calculator.compute(
-            prev_state, action_obj, self.state, self.hero_player
+            prev_hero_score, self.state, self.hero_player
         )
 
         # Check termination
