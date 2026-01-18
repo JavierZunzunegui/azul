@@ -84,89 +84,108 @@ class Evaluator:
         opponent_name: str,
     ) -> Dict[str, float]:
         """
-        Evaluate vs specific opponent.
+        Evaluate vs specific opponent from all player positions.
 
         Args:
             network: Network to evaluate
             opponent: Opponent policy
-            num_episodes: Number of episodes
+            num_episodes: Number of episodes (split across positions)
             opponent_name: Name for metrics
 
         Returns:
-            Dict with win_rate, mean_reward, mean_score metrics
+            Dict with aggregate and per-position metrics
         """
-        # Create env with opponent
-        env = AzulEnv(
-            num_players=self.num_players,
-            hero_player=0,
-            opponent_policy=opponent,
-            seed=self.seed,
-        )
-
-        wins = 0
-        draws = 0
-        total_reward = 0.0
-        total_score = 0.0
+        # Per-position accumulators
+        position_wins = [0] * self.num_players
+        position_draws = [0] * self.num_players
+        position_rewards = [0.0] * self.num_players
+        position_scores = [0.0] * self.num_players
         total_episode_length = 0
 
-        for ep in range(num_episodes):
-            obs, info = env.reset(seed=self.seed + ep)
-            episode_reward = 0.0
-            episode_length = 0
-            done = False
+        episodes_per_position = num_episodes // self.num_players
 
-            while not done:
-                # Get action deterministically (argmax)
-                legal_mask = info["legal_actions"]
-                legal_mask_padded = self._pad_legal_mask(legal_mask)
-                obs_tensors = observation_to_tensors(obs, self.device)
+        for hero_player in range(self.num_players):
+            env = AzulEnv(
+                num_players=self.num_players,
+                hero_player=hero_player,
+                opponent_policy=opponent,
+                seed=self.seed,
+            )
 
-                with torch.no_grad():
-                    logits, _ = network(obs_tensors)
-                    logits = logits.squeeze(0)
+            for ep in range(episodes_per_position):
+                # Unique seed per (position, episode)
+                ep_seed = self.seed + hero_player * 1000 + ep
+                obs, info = env.reset(seed=ep_seed)
+                episode_reward = 0.0
+                episode_length = 0
+                done = False
 
-                    # Mask illegal actions
-                    legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(
-                        self.device
-                    )
-                    logits[~legal_mask_tensor] = -float("inf")
+                while not done:
+                    # Get action deterministically (argmax)
+                    legal_mask = info["legal_actions"]
+                    legal_mask_padded = self._pad_legal_mask(legal_mask)
+                    obs_tensors = observation_to_tensors(obs, self.device)
 
-                    # Select best action (deterministic)
-                    action = int(logits.argmax().item())
+                    with torch.no_grad():
+                        logits, _ = network(obs_tensors)
+                        logits = logits.squeeze(0)
 
-                obs, reward, terminated, truncated, info = env.step(action)
-                episode_reward += reward
-                episode_length += 1
-                done = terminated or truncated
+                        # Mask illegal actions
+                        legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(
+                            self.device
+                        )
+                        logits[~legal_mask_tensor] = -float("inf")
 
-            if info.get("hero_won", False):
-                wins += 1
-            if info.get("hero_draw", False):
-                draws += 1
-            total_reward += episode_reward
-            total_score += info["hero_score"]
-            total_episode_length += episode_length
+                        # Select best action (deterministic)
+                        action = int(logits.argmax().item())
 
-        return {
-            f"eval/win_rate_vs_{opponent_name}": wins / num_episodes,
-            f"eval/draw_rate_vs_{opponent_name}": draws / num_episodes,
-            f"eval/mean_reward_vs_{opponent_name}": total_reward / num_episodes,
-            f"eval/mean_score_vs_{opponent_name}": total_score / num_episodes,
-            "eval/mean_episode_length": total_episode_length / num_episodes,
+                    obs, reward, terminated, truncated, info = env.step(action)
+                    episode_reward += reward
+                    episode_length += 1
+                    done = terminated or truncated
+
+                if info.get("hero_won", False):
+                    position_wins[hero_player] += 1
+                if info.get("hero_draw", False):
+                    position_draws[hero_player] += 1
+                position_rewards[hero_player] += episode_reward
+                position_scores[hero_player] += info["hero_score"]
+                total_episode_length += episode_length
+
+        total_episodes = episodes_per_position * self.num_players
+
+        # Aggregate metrics (averaged across positions)
+        metrics = {
+            f"eval/win_rate_vs_{opponent_name}": sum(position_wins) / total_episodes,
+            f"eval/draw_rate_vs_{opponent_name}": sum(position_draws) / total_episodes,
+            f"eval/mean_reward_vs_{opponent_name}": sum(position_rewards) / total_episodes,
+            f"eval/mean_score_vs_{opponent_name}": sum(position_scores) / total_episodes,
+            "eval/mean_episode_length": total_episode_length / total_episodes,
         }
+
+        # Per-position metrics (for debugging asymmetry)
+        for p in range(self.num_players):
+            metrics[f"eval/win_rate_vs_{opponent_name}_p{p}"] = (
+                position_wins[p] / episodes_per_position
+            )
+            metrics[f"eval/score_vs_{opponent_name}_p{p}"] = (
+                position_scores[p] / episodes_per_position
+            )
+
+        return metrics
 
     def _evaluate_vs_self(
         self, network: AzulNetwork, num_episodes: int
     ) -> Dict[str, float]:
         """
-        Evaluate with all players using same network (self-play).
+        Evaluate self-play from all player positions.
 
         Args:
             network: Network to evaluate
-            num_episodes: Number of episodes
+            num_episodes: Number of episodes (split across positions)
 
         Returns:
-            Dict with win_rate, mean_reward, mean_score for self-play
+            Dict with aggregate and per-position metrics for self-play
         """
         # Create deterministic policy for self-play opponent
         def self_play_policy_fn(state, legal_mask, player_idx):
@@ -191,60 +210,79 @@ class Evaluator:
 
         opponent = SelfPlayOpponent(self_play_policy_fn, self.num_factories)
 
-        # Create env with self-play opponent
-        env = AzulEnv(
-            num_players=self.num_players,
-            hero_player=0,
-            opponent_policy=opponent,
-            seed=self.seed,
-        )
+        # Per-position accumulators
+        position_wins = [0] * self.num_players
+        position_draws = [0] * self.num_players
+        position_rewards = [0.0] * self.num_players
+        position_scores = [0.0] * self.num_players
 
-        wins = 0
-        draws = 0
-        total_reward = 0.0
-        total_score = 0.0
+        episodes_per_position = num_episodes // self.num_players
 
-        for ep in range(num_episodes):
-            obs, info = env.reset(seed=self.seed + 100 + ep)  # Different seed range
-            episode_reward = 0.0
-            done = False
+        for hero_player in range(self.num_players):
+            env = AzulEnv(
+                num_players=self.num_players,
+                hero_player=hero_player,
+                opponent_policy=opponent,
+                seed=self.seed,
+            )
 
-            while not done:
-                # Get action deterministically
-                legal_mask = info["legal_actions"]
-                legal_mask_padded = self._pad_legal_mask(legal_mask)
-                obs_tensors = observation_to_tensors(obs, self.device)
+            for ep in range(episodes_per_position):
+                # Unique seed per (position, episode)
+                ep_seed = self.seed + 100 + hero_player * 1000 + ep
+                obs, info = env.reset(seed=ep_seed)
+                episode_reward = 0.0
+                done = False
 
-                with torch.no_grad():
-                    logits, _ = network(obs_tensors)
-                    logits = logits.squeeze(0)
+                while not done:
+                    # Get action deterministically
+                    legal_mask = info["legal_actions"]
+                    legal_mask_padded = self._pad_legal_mask(legal_mask)
+                    obs_tensors = observation_to_tensors(obs, self.device)
 
-                    # Mask illegal actions
-                    legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(
-                        self.device
-                    )
-                    logits[~legal_mask_tensor] = -float("inf")
+                    with torch.no_grad():
+                        logits, _ = network(obs_tensors)
+                        logits = logits.squeeze(0)
 
-                    # Select best action
-                    action = int(logits.argmax().item())
+                        # Mask illegal actions
+                        legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(
+                            self.device
+                        )
+                        logits[~legal_mask_tensor] = -float("inf")
 
-                obs, reward, terminated, truncated, info = env.step(action)
-                episode_reward += reward
-                done = terminated or truncated
+                        # Select best action
+                        action = int(logits.argmax().item())
 
-            if info.get("hero_won", False):
-                wins += 1
-            if info.get("hero_draw", False):
-                draws += 1
-            total_reward += episode_reward
-            total_score += info["hero_score"]
+                    obs, reward, terminated, truncated, info = env.step(action)
+                    episode_reward += reward
+                    done = terminated or truncated
 
-        return {
-            "eval/win_rate_vs_self": wins / num_episodes,
-            "eval/draw_rate_vs_self": draws / num_episodes,
-            "eval/mean_reward_vs_self": total_reward / num_episodes,
-            "eval/mean_score_vs_self": total_score / num_episodes,
+                if info.get("hero_won", False):
+                    position_wins[hero_player] += 1
+                if info.get("hero_draw", False):
+                    position_draws[hero_player] += 1
+                position_rewards[hero_player] += episode_reward
+                position_scores[hero_player] += info["hero_score"]
+
+        total_episodes = episodes_per_position * self.num_players
+
+        # Aggregate metrics (averaged across positions)
+        metrics = {
+            "eval/win_rate_vs_self": sum(position_wins) / total_episodes,
+            "eval/draw_rate_vs_self": sum(position_draws) / total_episodes,
+            "eval/mean_reward_vs_self": sum(position_rewards) / total_episodes,
+            "eval/mean_score_vs_self": sum(position_scores) / total_episodes,
         }
+
+        # Per-position metrics (for debugging asymmetry)
+        for p in range(self.num_players):
+            metrics[f"eval/win_rate_vs_self_p{p}"] = (
+                position_wins[p] / episodes_per_position
+            )
+            metrics[f"eval/score_vs_self_p{p}"] = (
+                position_scores[p] / episodes_per_position
+            )
+
+        return metrics
 
     def _pad_legal_mask(self, legal_mask: np.ndarray) -> np.ndarray:
         """
