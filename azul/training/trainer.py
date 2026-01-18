@@ -593,19 +593,18 @@ class PPOTrainer:
         print(f"Total steps: {self.total_steps}")
 
         for key, value in collection_metrics.items():
-            print(f"{key}: {value:.4f}")
+            print(f"{key}: {value:.4g}")
 
         for key, value in training_metrics.items():
-            print(f"{key}: {value:.4f}")
+            print(f"{key}: {value:.4g}")
 
         if eval_metrics:
             print("\n--- Evaluation ---")
             for key, value in eval_metrics.items():
-                print(f"{key}: {value:.4f}")
+                print(f"{key}: {value:.4g}")
 
-        print("\n--- Timing ---")
         for key, value in timing_metrics.items():
-            print(f"{key}: {value:.2f}s")
+            print(f"{key}: {value:.2g}s")
 
         # TensorBoard logging
         if self.writer is not None:
