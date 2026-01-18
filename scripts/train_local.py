@@ -48,6 +48,12 @@ def parse_args():
         default=0.01,
         help="Per-turn score differential reward weight",
     )
+    parser.add_argument(
+        "--terminal-score-diff-weight",
+        type=float,
+        default=0.0,
+        help="Terminal score differential weight (win/lose margin scaling)",
+    )
 
     # Environment
     parser.add_argument(
@@ -119,6 +125,7 @@ def main():
         value_loss_coef=args.value_loss_coef,
         entropy_coef=args.entropy_coef,
         score_differential_weight=args.score_differential_weight,
+        terminal_score_diff_weight=args.terminal_score_diff_weight,
         steps_per_iteration=args.steps_per_iter,
         num_epochs=args.num_epochs,
         batch_size=args.batch_size,
@@ -166,6 +173,7 @@ def main():
     print(f"Value loss coef: {config.value_loss_coef}")
     print(f"Entropy coef: {config.entropy_coef}")
     print(f"Score differential weight: {config.score_differential_weight}")
+    print(f"Terminal score diff weight: {config.terminal_score_diff_weight}")
     print(f"Max grad norm: {config.max_grad_norm}")
     print(f"Opponent update freq: {config.opponent_update_freq}")
     print(f"Eval frequency: {config.eval_frequency}")

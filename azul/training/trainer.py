@@ -38,6 +38,7 @@ class PPOConfig:
 
     # Reward shaping
     score_differential_weight: float = 0.01
+    terminal_score_diff_weight: float = 0.0
 
     # Training
     steps_per_iteration: int = 2048  # ~1-2 games @ 2 players
@@ -480,6 +481,7 @@ class PPOTrainer:
             "config/eval_episodes": float(self.config.eval_episodes),
             "config/num_players": float(self.config.num_players),
             "config/score_differential_weight": self.config.score_differential_weight,
+            "config/terminal_score_diff_weight": self.config.terminal_score_diff_weight,
         }
 
     def _update_opponent(self) -> None:
@@ -525,6 +527,7 @@ class PPOTrainer:
 
         reward_config = RewardConfig(
             score_differential_weight=self.config.score_differential_weight,
+            terminal_score_diff_weight=self.config.terminal_score_diff_weight,
         )
 
         return AzulEnv(

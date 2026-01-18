@@ -19,6 +19,11 @@ class RewardConfig:
     # Per-turn rewards (score differential)
     score_differential_weight: float = 0.01
 
+    # Terminal score differential weight
+    # Win: adds weight * (hero_score - second_best) / normalization
+    # Lose: adds weight * (hero_score - winner_score) / normalization (negative)
+    terminal_score_diff_weight: float = 0.0
+
     # Normalization
     max_score_for_normalization: float = 100.0
 
@@ -85,12 +90,32 @@ class RewardCalculator:
             Terminal reward
         """
         winners = final_state.get_winners()
+        hero_score = final_state.player_boards[hero_player].score
 
         if hero_player in winners:
             if len(winners) == 1:
-                return self.config.win_reward
+                base_reward = self.config.win_reward
+                # Compute margin to second best
+                if self.config.terminal_score_diff_weight > 0:
+                    other_scores = [
+                        final_state.player_boards[i].score
+                        for i in range(final_state.num_players)
+                        if i != hero_player
+                    ]
+                    second_best = max(other_scores)
+                    margin = (hero_score - second_best) / self.config.max_score_for_normalization
+                    return base_reward + self.config.terminal_score_diff_weight * margin
+                return base_reward
             else:
                 # Shared victory (tie)
                 return self.config.tie_reward
         else:
-            return self.config.lose_reward
+            base_reward = self.config.lose_reward
+            # Compute margin to winner (will be negative)
+            if self.config.terminal_score_diff_weight > 0:
+                winner_score = max(
+                    final_state.player_boards[i].score for i in winners
+                )
+                margin = (hero_score - winner_score) / self.config.max_score_for_normalization
+                return base_reward + self.config.terminal_score_diff_weight * margin
+            return base_reward

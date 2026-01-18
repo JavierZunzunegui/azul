@@ -180,6 +180,68 @@ class TestRewardComputeTerminal:
         reward = calc.compute_terminal(state, hero_player=0)
         assert reward == 100.0
 
+    def test_terminal_win_with_score_diff(self):
+        """Test terminal win reward with score differential."""
+        config = RewardConfig(
+            win_reward=1.0,
+            terminal_score_diff_weight=1.0,
+            max_score_for_normalization=100.0,
+        )
+        calc = RewardCalculator(config)
+
+        state = GameState(num_players=2, seed=42)
+        board = state.player_boards[0]
+        for col in range(5):
+            board.wall[0, col] = True
+        board.score = 80  # Winner
+        state.player_boards[1].score = 50  # Loser
+        state.phase = GamePhase.GAME_OVER
+
+        reward = calc.compute_terminal(state, hero_player=0)
+        # 1.0 + 1.0 * (80 - 50) / 100 = 1.0 + 0.3 = 1.3
+        assert reward == pytest.approx(1.3)
+
+    def test_terminal_lose_with_score_diff(self):
+        """Test terminal lose reward with score differential."""
+        config = RewardConfig(
+            lose_reward=-1.0,
+            terminal_score_diff_weight=1.0,
+            max_score_for_normalization=100.0,
+        )
+        calc = RewardCalculator(config)
+
+        state = GameState(num_players=2, seed=42)
+        board = state.player_boards[1]
+        for col in range(5):
+            board.wall[0, col] = True
+        board.score = 80  # Winner
+        state.player_boards[0].score = 50  # Loser (hero)
+        state.phase = GamePhase.GAME_OVER
+
+        reward = calc.compute_terminal(state, hero_player=0)
+        # -1.0 + 1.0 * (50 - 80) / 100 = -1.0 + (-0.3) = -1.3
+        assert reward == pytest.approx(-1.3)
+
+    def test_terminal_score_diff_zero_weight_backward_compatible(self):
+        """Test that zero terminal_score_diff_weight gives original behavior."""
+        config = RewardConfig(
+            win_reward=1.0,
+            lose_reward=-1.0,
+            terminal_score_diff_weight=0.0,
+        )
+        calc = RewardCalculator(config)
+
+        state = GameState(num_players=2, seed=42)
+        board = state.player_boards[0]
+        for col in range(5):
+            board.wall[0, col] = True
+        board.score = 80
+        state.player_boards[1].score = 50
+        state.phase = GamePhase.GAME_OVER
+
+        reward = calc.compute_terminal(state, hero_player=0)
+        assert reward == 1.0  # No score differential added
+
 
 class TestRewardIntegration:
     """Integration tests for reward computation."""
