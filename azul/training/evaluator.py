@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from azul.env.azul_env import AzulEnv
-from azul.env.observation import ObservationBuilder
+from azul.env.observation import ObservationBuilder, observation_to_tensors
 from azul.env.opponents import RandomOpponent, SelfPlayOpponent
 from azul.game.constants import FACTORIES_BY_PLAYER_COUNT
 from azul.models.shared_network import AzulNetwork
@@ -119,7 +119,7 @@ class Evaluator:
                 # Get action deterministically (argmax)
                 legal_mask = info["legal_actions"]
                 legal_mask_padded = self._pad_legal_mask(legal_mask)
-                obs_tensors = self._dict_to_tensors(obs)
+                obs_tensors = observation_to_tensors(obs, self.device)
 
                 with torch.no_grad():
                     logits, _ = network(obs_tensors)
@@ -171,7 +171,7 @@ class Evaluator:
         # Create deterministic policy for self-play opponent
         def self_play_policy_fn(state, legal_mask, player_idx):
             obs = self.obs_builder.build(state, hero_player=player_idx)
-            obs_tensors = self._dict_to_tensors(obs)
+            obs_tensors = observation_to_tensors(obs, self.device)
 
             # Pad legal mask to full action space
             legal_mask_padded = self._pad_legal_mask(legal_mask)
@@ -213,7 +213,7 @@ class Evaluator:
                 # Get action deterministically
                 legal_mask = info["legal_actions"]
                 legal_mask_padded = self._pad_legal_mask(legal_mask)
-                obs_tensors = self._dict_to_tensors(obs)
+                obs_tensors = observation_to_tensors(obs, self.device)
 
                 with torch.no_grad():
                     logits, _ = network(obs_tensors)
@@ -245,30 +245,6 @@ class Evaluator:
             "eval/mean_reward_vs_self": total_reward / num_episodes,
             "eval/mean_score_vs_self": total_score / num_episodes,
         }
-
-    def _dict_to_tensors(
-        self, obs_dict: Dict[str, np.ndarray]
-    ) -> Dict[str, torch.Tensor]:
-        """
-        Convert numpy observation dict to torch tensors with batch dimension.
-
-        Args:
-            obs_dict: Observation dictionary from ObservationBuilder
-
-        Returns:
-            Dict of tensors with batch dimension
-        """
-        tensor_dict = {}
-        for key, value in obs_dict.items():
-            # Ensure value is at least 1D
-            if value.ndim == 0:
-                value = value.reshape(1)
-
-            # Convert to tensor and add batch dimension
-            tensor = torch.from_numpy(value).unsqueeze(0).to(self.device)
-            tensor_dict[key] = tensor
-
-        return tensor_dict
 
     def _pad_legal_mask(self, legal_mask: np.ndarray) -> np.ndarray:
         """

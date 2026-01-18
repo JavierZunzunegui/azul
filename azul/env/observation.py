@@ -1,11 +1,12 @@
 """Observation builder for converting GameState to tensor observations."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
 import gymnasium
+import torch
 
 from azul.game.tile import TileColor
 from azul.game.constants import (
@@ -29,6 +30,62 @@ MAX_FACTORIES = FACTORIES_BY_PLAYER_COUNT[4]
 
 # Maximum players
 MAX_PLAYERS = 4
+
+
+@dataclass
+class Observation:
+    """Structured observation for RL agent."""
+
+    factories: npt.NDArray[np.float32]  # (9, 5)
+    center: npt.NDArray[np.float32]  # (5,)
+    center_has_starting_player: npt.NDArray[np.float32]  # (1,)
+    hero_pattern_lines: npt.NDArray[np.float32]  # (5, 6)
+    hero_wall: npt.NDArray[np.float32]  # (5, 5)
+    hero_floor: npt.NDArray[np.float32]  # (7,)
+    hero_score: npt.NDArray[np.float32]  # (1,)
+    opponent_pattern_lines: npt.NDArray[np.float32]  # (3, 5, 6)
+    opponent_walls: npt.NDArray[np.float32]  # (3, 5, 5)
+    opponent_floors: npt.NDArray[np.float32]  # (3, 7)
+    opponent_scores: npt.NDArray[np.float32]  # (3,)
+    opponent_mask: npt.NDArray[np.float32]  # (3,)
+    bag_remaining: npt.NDArray[np.float32]  # (5,)
+    round_number: npt.NDArray[np.float32]  # (1,)
+    num_players: npt.NDArray[np.float32]  # (1,)
+
+    def to_dict(self) -> dict[str, npt.NDArray[np.float32]]:
+        """Convert to dict for backward compatibility."""
+        return {field.name: getattr(self, field.name) for field in fields(self)}
+
+
+def observation_to_tensors(
+    obs: Observation | dict[str, npt.NDArray[np.float32]],
+    device: str = "cpu",
+) -> dict[str, torch.Tensor]:
+    """
+    Convert Observation to dict of tensors with batch dimension.
+
+    Replaces duplicate _dict_to_tensors() methods in trainer, evaluator, neural_agent.
+
+    Args:
+        obs: Observation dataclass or dict of numpy arrays
+        device: Device to place tensors on
+
+    Returns:
+        Dict of tensors with batch dimension
+    """
+    obs_dict = obs.to_dict() if isinstance(obs, Observation) else obs
+
+    tensor_dict = {}
+    for key, value in obs_dict.items():
+        # Ensure value is at least 1D
+        if value.ndim == 0:
+            value = value.reshape(1)
+
+        # Convert to tensor and add batch dimension
+        tensor = torch.from_numpy(value).unsqueeze(0).to(device)
+        tensor_dict[key] = tensor
+
+    return tensor_dict
 
 
 @dataclass
@@ -56,59 +113,46 @@ class ObservationBuilder:
             color: i for i, color in enumerate(TileColor.get_tile_colors())
         }
 
-    def build(
-        self, state: "GameState", hero_player: int
-    ) -> dict[str, npt.NDArray[np.float32]]:
+    def build(self, state: "GameState", hero_player: int) -> Observation:
         """
-        Build observation dictionary from game state.
+        Build observation from game state.
 
         Args:
             state: Current GameState
             hero_player: Index of the player we're building observation for
 
         Returns:
-            Dictionary of numpy arrays
+            Observation dataclass
         """
-        obs: dict[str, npt.NDArray[np.float32]] = {}
-
-        # Factories: (max_factories, 5) tile counts per color
-        obs["factories"] = self._build_factories(state)
-
-        # Center: (5,) tile counts per color (excluding starting player)
-        obs["center"] = self._build_center(state)
-
-        # Starting player marker availability
-        obs["center_has_starting_player"] = np.array(
-            [1.0 if state.starting_player_available else 0.0], dtype=np.float32
-        )
-
         # Hero player's board
         hero_board = state.player_boards[hero_player]
-        obs["hero_pattern_lines"] = self._build_pattern_lines(hero_board)
-        obs["hero_wall"] = self._build_wall(hero_board)
-        obs["hero_floor"] = self._build_floor(hero_board)
-        obs["hero_score"] = self._build_score(hero_board)
 
         # Opponent boards (rotated so hero's opponents are in consistent order)
         opponent_obs = self._build_opponents(state, hero_player)
-        obs["opponent_pattern_lines"] = opponent_obs["pattern_lines"]
-        obs["opponent_walls"] = opponent_obs["walls"]
-        obs["opponent_floors"] = opponent_obs["floors"]
-        obs["opponent_scores"] = opponent_obs["scores"]
-        obs["opponent_mask"] = opponent_obs["mask"]
 
-        # Bag state: estimated remaining tiles per color
-        obs["bag_remaining"] = self._build_bag_state(state)
-
-        # Game metadata
-        obs["round_number"] = np.array(
-            [min(state.round_number / 10.0, 1.0)], dtype=np.float32
+        return Observation(
+            factories=self._build_factories(state),
+            center=self._build_center(state),
+            center_has_starting_player=np.array(
+                [1.0 if state.starting_player_available else 0.0], dtype=np.float32
+            ),
+            hero_pattern_lines=self._build_pattern_lines(hero_board),
+            hero_wall=self._build_wall(hero_board),
+            hero_floor=self._build_floor(hero_board),
+            hero_score=self._build_score(hero_board),
+            opponent_pattern_lines=opponent_obs["pattern_lines"],
+            opponent_walls=opponent_obs["walls"],
+            opponent_floors=opponent_obs["floors"],
+            opponent_scores=opponent_obs["scores"],
+            opponent_mask=opponent_obs["mask"],
+            bag_remaining=self._build_bag_state(state),
+            round_number=np.array(
+                [min(state.round_number / 10.0, 1.0)], dtype=np.float32
+            ),
+            num_players=np.array(
+                [state.num_players / MAX_PLAYERS], dtype=np.float32
+            ),
         )
-        obs["num_players"] = np.array(
-            [state.num_players / MAX_PLAYERS], dtype=np.float32
-        )
-
-        return obs
 
     def build_flat(
         self, state: "GameState", hero_player: int
@@ -123,7 +167,8 @@ class ObservationBuilder:
         Returns:
             Flattened numpy array
         """
-        obs_dict = self.build(state, hero_player)
+        obs = self.build(state, hero_player)
+        obs_dict = obs.to_dict()
         arrays = [obs_dict[key].flatten() for key in sorted(obs_dict.keys())]
         return np.concatenate(arrays).astype(np.float32)
 

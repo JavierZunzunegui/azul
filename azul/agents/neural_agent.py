@@ -4,13 +4,11 @@ from typing import List
 
 import torch
 import torch.nn.functional as F
-import numpy as np
-import numpy.typing as npt
 
 from azul.game.state import GameState
 from azul.game.action import Action
 from azul.agents.base_agent import BaseAgent
-from azul.env.observation import ObservationBuilder
+from azul.env.observation import ObservationBuilder, observation_to_tensors
 from azul.models.shared_network import AzulNetwork
 
 
@@ -64,7 +62,7 @@ class NeuralAgent(BaseAgent):
         obs_dict = self.obs_builder.build(state, self.player_id)
 
         # Convert to tensors
-        obs_tensors = self._dict_to_tensors(obs_dict)
+        obs_tensors = observation_to_tensors(obs_dict, self.device)
 
         # Forward pass through network
         with torch.no_grad():
@@ -116,7 +114,7 @@ class NeuralAgent(BaseAgent):
         obs_dict = self.obs_builder.build(state, self.player_id)
 
         # Convert to tensors
-        obs_tensors = self._dict_to_tensors(obs_dict)
+        obs_tensors = observation_to_tensors(obs_dict, self.device)
 
         # Forward pass through network (with gradients)
         action_logits, state_value = self.network(obs_tensors)
@@ -157,7 +155,7 @@ class NeuralAgent(BaseAgent):
         obs_dict = self.obs_builder.build(state, self.player_id)
 
         # Convert to tensors
-        obs_tensors = self._dict_to_tensors(obs_dict)
+        obs_tensors = observation_to_tensors(obs_dict, self.device)
 
         # Forward pass through network
         with torch.no_grad():
@@ -172,30 +170,6 @@ class NeuralAgent(BaseAgent):
         probs = F.softmax(masked_logits, dim=-1)
 
         return probs
-
-    def _dict_to_tensors(
-        self, obs_dict: dict[str, npt.NDArray[np.float32]]
-    ) -> dict[str, torch.Tensor]:
-        """
-        Convert numpy observation dict to torch tensors with batch dimension.
-
-        Args:
-            obs_dict: Dictionary of numpy arrays from ObservationBuilder
-
-        Returns:
-            Dictionary of torch tensors, each with batch dimension added
-        """
-        tensor_dict = {}
-        for key, value in obs_dict.items():
-            # Ensure value is at least 1D
-            if value.ndim == 0:
-                value = value.reshape(1)
-
-            # Convert to tensor and add batch dimension
-            tensor = torch.from_numpy(value).unsqueeze(0).to(self.device)
-            tensor_dict[key] = tensor
-
-        return tensor_dict
 
     def _build_legal_mask(
         self, state: GameState, legal_actions: List[Action]

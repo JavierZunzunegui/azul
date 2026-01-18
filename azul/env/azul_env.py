@@ -119,8 +119,8 @@ class AzulEnv(gymnasium.Env):
         # Execute opponent turns until hero's turn (if hero isn't player 0)
         self._execute_opponent_turns()
 
-        # Build observation
-        obs = self.obs_builder.build(self.state, self.hero_player)
+        # Build observation (gym expects dict)
+        obs = self.obs_builder.build(self.state, self.hero_player).to_dict()
 
         info = {
             "round_number": self.state.round_number,
@@ -172,8 +172,8 @@ class AzulEnv(gymnasium.Env):
         terminated = self.state.phase == GamePhase.GAME_OVER
         truncated = False
 
-        # Build observation
-        obs = self.obs_builder.build(self.state, self.hero_player)
+        # Build observation (gym expects dict)
+        obs = self.obs_builder.build(self.state, self.hero_player).to_dict()
 
         # Info dict
         info = {

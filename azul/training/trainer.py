@@ -11,7 +11,7 @@ import torch.nn.functional as F
 from torch.utils.tensorboard import SummaryWriter
 
 from azul.env.azul_env import AzulEnv
-from azul.env.observation import ObservationBuilder
+from azul.env.observation import ObservationBuilder, observation_to_tensors
 from azul.env.opponents import SelfPlayOpponent
 from azul.game.constants import FACTORIES_BY_PLAYER_COUNT
 from azul.models.shared_network import AzulNetwork
@@ -220,7 +220,7 @@ class PPOTrainer:
             # Get action from network
             legal_mask = info["legal_actions"]
             legal_mask_padded = self._pad_legal_mask(legal_mask)
-            obs_tensors = self._dict_to_tensors(obs)
+            obs_tensors = observation_to_tensors(obs, self.config.device)
 
             with torch.no_grad():
                 logits, value = self.network(obs_tensors)
@@ -317,7 +317,7 @@ class PPOTrainer:
         if self.last_done or self.last_obs is None:
             return 0.0
         else:
-            obs_tensors = self._dict_to_tensors(self.last_obs)
+            obs_tensors = observation_to_tensors(self.last_obs, self.config.device)
             with torch.no_grad():
                 _, value = self.network(obs_tensors)
             return float(value.item())
@@ -492,7 +492,7 @@ class PPOTrainer:
         # Create policy function for opponent
         def opponent_policy_fn(state, legal_mask, player_idx):
             obs = self.obs_builder.build(state, hero_player=player_idx)
-            obs_tensors = self._dict_to_tensors(obs)
+            obs_tensors = observation_to_tensors(obs, self.config.device)
 
             # Pad legal mask to full action space
             legal_mask_padded = self._pad_legal_mask(legal_mask)
@@ -524,28 +524,6 @@ class PPOTrainer:
             opponent_policy=opponent,
             seed=self.config.seed,
         )
-
-    def _dict_to_tensors(
-        self, obs_dict: Dict[str, np.ndarray]
-    ) -> Dict[str, torch.Tensor]:
-        """
-        Convert numpy obs dict to tensor dict with batch dim.
-
-        Args:
-            obs_dict: Observation dictionary from ObservationBuilder
-
-        Returns:
-            Dict of tensors with batch dimension
-        """
-        tensor_dict = {}
-        for key, value in obs_dict.items():
-            if value.ndim == 0:
-                value = value.reshape(1)
-
-            tensor = torch.from_numpy(value).unsqueeze(0).to(self.config.device)
-            tensor_dict[key] = tensor
-
-        return tensor_dict
 
     def _pad_legal_mask(self, legal_mask: np.ndarray) -> np.ndarray:
         """
