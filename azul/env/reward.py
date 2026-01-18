@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from azul.game.state import GameState
-    from azul.game.action import Action
 
 
 @dataclass
