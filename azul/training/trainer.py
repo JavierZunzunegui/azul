@@ -3,7 +3,7 @@
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Iterator, List, Optional
 
 import numpy as np
 import torch
@@ -110,7 +110,10 @@ class PPOTrainer:
 
         # Components
         self.obs_builder = ObservationBuilder()
-        self.experience_buffer = ExperienceBuffer()
+        # Separate buffer per environment for correct GAE computation
+        self.experience_buffers: List[ExperienceBuffer] = [
+            ExperienceBuffer() for _ in range(config.num_envs)
+        ]
 
         # Tracking
         self.current_iteration = 0
@@ -138,12 +141,13 @@ class PPOTrainer:
             collection_metrics = self._collect_trajectories()
             collect_time = time.time() - t0
 
-            # 2. Compute advantages + 3. Train for K epochs
+            # 2. Compute advantages per env + 3. Train for K epochs
             t0 = time.time()
-            last_value = self._compute_last_value()
-            self.experience_buffer.compute_returns_and_advantages(
-                last_value, self.config.gamma, self.config.gae_lambda
-            )
+            last_values = self._compute_last_values()
+            for i, buf in enumerate(self.experience_buffers):
+                buf.compute_returns_and_advantages(
+                    last_values[i], self.config.gamma, self.config.gae_lambda
+                )
             training_metrics = self._train_epochs()
             train_time = time.time() - t0
 
@@ -185,8 +189,9 @@ class PPOTrainer:
                 timing_metrics
             )
 
-            # 8. Clear buffer
-            self.experience_buffer.clear()
+            # 8. Clear all buffers
+            for buf in self.experience_buffers:
+                buf.clear()
 
         # Close TensorBoard writer
         self.close()
@@ -252,7 +257,7 @@ class PPOTrainer:
             dones = terminateds | truncateds
             next_legal_masks = self.vec_env.get_legal_masks()
 
-            # Store experiences for all envs
+            # Store experiences in per-env buffers
             for i in range(num_envs):
                 exp = Experience(
                     observation={k: v[i].copy() for k, v in obs.items()},
@@ -263,7 +268,7 @@ class PPOTrainer:
                     done=bool(dones[i]),
                     legal_mask=legal_masks_padded[i].copy(),
                 )
-                self.experience_buffer.add(exp)
+                self.experience_buffers[i].add(exp)
 
             # Update per-env episode tracking
             episode_rewards += rewards
@@ -312,31 +317,31 @@ class PPOTrainer:
             "collect/episodes": float(episodes_completed),
         }
 
-    def _compute_last_value(self) -> float:
+    def _compute_last_values(self) -> np.ndarray:
         """
-        Compute bootstrap value for GAE.
+        Compute bootstrap values for GAE, one per environment.
 
-        With vectorized envs, experiences are stored sequentially (env 0, 1, ..., N-1
-        per step). The last experience in buffer is from env N-1. We use that env's
-        value estimate if not done, else 0.
+        For each env, returns the value estimate if not done, else 0.
+        These are used to bootstrap GAE computation in each per-env buffer.
 
         Returns:
-            Value estimate for last state (0 if terminal)
+            Array of shape (num_envs,) with bootstrap values
         """
+        num_envs = self.config.num_envs
+
         if self.last_obs is None or self.last_dones is None:
-            return 0.0
+            return np.zeros(num_envs, dtype=np.float32)
 
-        # Last experience is from env N-1
-        last_env_idx = self.config.num_envs - 1
-        if self.last_dones[last_env_idx]:
-            return 0.0
-
-        # Get value for last env's observation
-        last_obs = {k: v[last_env_idx : last_env_idx + 1] for k, v in self.last_obs.items()}
-        obs_tensors = self._batch_obs_to_tensors(last_obs)
+        # Compute values for all envs in one batched forward pass
+        obs_tensors = self._batch_obs_to_tensors(self.last_obs)
         with torch.no_grad():
-            _, value = self.network(obs_tensors)
-        return float(value.item())
+            _, values = self.network(obs_tensors)  # (num_envs, 1)
+            values = values.squeeze(-1).cpu().numpy()  # (num_envs,)
+
+        # Zero out values for terminated envs
+        values = np.where(self.last_dones, 0.0, values)
+
+        return values.astype(np.float32)
 
     def _train_epochs(self) -> Dict[str, float]:
         """
@@ -369,7 +374,7 @@ class PPOTrainer:
         all_returns = []
 
         for epoch in range(self.config.num_epochs):
-            for batch in self.experience_buffer.get_batches(
+            for batch in self._get_merged_batches(
                 self.config.batch_size, self.config.device
             ):
                 # Forward pass
@@ -457,10 +462,10 @@ class PPOTrainer:
         else:
             explained_var = 0.0
 
-        # Advantage statistics (from buffer, first batch)
+        # Advantage statistics (from merged buffers, first batch)
         first_batch = next(
-            self.experience_buffer.get_batches(
-                self.config.batch_size, self.config.device
+            self._get_merged_batches(
+                self.config.batch_size, self.config.device, shuffle=False
             )
         )
         adv_mean = float(first_batch["advantages"].mean().item())
@@ -603,6 +608,92 @@ class PPOTrainer:
         padded = np.zeros(300, dtype=np.bool_)
         padded[: len(legal_mask)] = legal_mask
         return padded
+
+    def _get_merged_batches(
+        self, batch_size: int, device: str, shuffle: bool = True
+    ) -> Iterator[Dict[str, torch.Tensor]]:
+        """
+        Yield minibatches from all experience buffers combined.
+
+        Merges experiences from all per-env buffers and yields shuffled batches.
+        Each buffer must have had compute_returns_and_advantages() called.
+
+        Args:
+            batch_size: Size of minibatches
+            device: Device to place tensors on
+            shuffle: Whether to shuffle experiences before batching
+
+        Yields:
+            Dict with keys matching ExperienceBuffer.get_batches() output
+        """
+        # Collect all experiences with their computed advantages/returns
+        all_experiences = []
+        all_advantages = []
+        all_returns = []
+
+        for buf in self.experience_buffers:
+            if buf.advantages is None or buf.returns is None:
+                raise ValueError(
+                    "Must call compute_returns_and_advantages() on all buffers"
+                )
+            all_experiences.extend(buf.experiences)
+            all_advantages.append(buf.advantages)
+            all_returns.append(buf.returns)
+
+        # Concatenate advantages and returns
+        merged_advantages = np.concatenate(all_advantages)
+        merged_returns = np.concatenate(all_returns)
+
+        num_experiences = len(all_experiences)
+        indices = np.arange(num_experiences)
+
+        if shuffle:
+            np.random.shuffle(indices)
+
+        # Yield batches
+        for start_idx in range(0, num_experiences, batch_size):
+            end_idx = min(start_idx + batch_size, num_experiences)
+            batch_indices = indices[start_idx:end_idx]
+
+            batch_exps = [all_experiences[i] for i in batch_indices]
+
+            # Convert observations to batched tensors
+            obs_keys = batch_exps[0].observation.keys()
+            obs_batch = {}
+            for key in obs_keys:
+                arrays = [exp.observation[key] for exp in batch_exps]
+                stacked = np.stack(arrays, axis=0)
+                obs_batch[key] = torch.from_numpy(stacked).to(device)
+
+            # Convert other fields to tensors
+            actions = torch.tensor(
+                [exp.action for exp in batch_exps], dtype=torch.long, device=device
+            )
+            old_log_probs = torch.tensor(
+                [exp.log_prob for exp in batch_exps], dtype=torch.float32, device=device
+            )
+            advantages_batch = torch.tensor(
+                merged_advantages[batch_indices], dtype=torch.float32, device=device
+            )
+            returns_batch = torch.tensor(
+                merged_returns[batch_indices], dtype=torch.float32, device=device
+            )
+            legal_masks = torch.tensor(
+                np.stack([exp.legal_mask for exp in batch_exps]),
+                dtype=torch.bool,
+                device=device,
+            )
+
+            batch_dict: Dict[str, torch.Tensor | Dict[str, torch.Tensor]] = {
+                "actions": actions,
+                "old_log_probs": old_log_probs,
+                "advantages": advantages_batch,
+                "returns": returns_batch,
+                "legal_masks": legal_masks,
+            }
+            batch_dict["observations"] = obs_batch
+
+            yield batch_dict  # type: ignore[misc]
 
     def _log_metrics(
         self,
