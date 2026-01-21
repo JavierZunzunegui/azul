@@ -10,10 +10,10 @@ import torch
 import torch.nn.functional as F
 from torch.utils.tensorboard import SummaryWriter
 
-from azul.env.azul_env import AzulEnv
-from azul.env.observation import ObservationBuilder, observation_to_tensors
+from azul.env.observation import ObservationBuilder
 from azul.env.opponents import SelfPlayOpponent
 from azul.env.reward import RewardConfig
+from azul.env.vec_env import VecAzulEnv
 from azul.game.constants import FACTORIES_BY_PLAYER_COUNT
 from azul.models.shared_network import AzulNetwork
 from azul.training.checkpoints import CheckpointManager
@@ -44,6 +44,7 @@ class PPOConfig:
     steps_per_iteration: int = 2048  # ~1-2 games @ 2 players
     num_epochs: int = 4  # Train epochs per iteration
     batch_size: int = 256  # Minibatch size
+    num_envs: int = 8  # Parallel environments for collection
 
     # Self-play
     opponent_update_freq: int = 100  # Update opponent every N iters
@@ -115,15 +116,12 @@ class PPOTrainer:
         self.current_iteration = 0
         self.total_steps = 0
 
-        # For GAE bootstrap value computation
+        # For GAE bootstrap value computation (now vectorized)
         self.last_obs: Optional[Dict[str, np.ndarray]] = None
-        self.last_done = True
+        self.last_dones: Optional[np.ndarray] = None
 
-        # Alternate hero_player for symmetric self-play
-        self._current_hero_player = 0
-
-        # Create environment
-        self.env = self._create_env()
+        # Create vectorized environment
+        self.vec_env = self._create_vec_env()
 
     def train(self, total_iterations: int) -> None:
         """
@@ -195,7 +193,7 @@ class PPOTrainer:
 
     def _collect_trajectories(self) -> Dict[str, float]:
         """
-        Collect trajectories using current policy.
+        Collect trajectories using current policy with vectorized environments.
 
         Returns:
             Dict with collection metrics:
@@ -206,102 +204,104 @@ class PPOTrainer:
                 - collect/episodes
         """
         self.network.eval()
+        num_envs = self.config.num_envs
 
-        steps_collected = 0
-        episodes_completed = 0
-        episode_rewards = []
-        episode_lengths = []
+        # Reset all envs
+        obs, infos = self.vec_env.reset()
+        legal_masks = self.vec_env.get_legal_masks()
+
+        # Per-env episode tracking
+        episode_rewards = np.zeros(num_envs, dtype=np.float32)
+        episode_lengths = np.zeros(num_envs, dtype=np.int32)
+
+        # Completed episode stats
+        completed_rewards: list[float] = []
+        completed_lengths: list[int] = []
         wins = 0
         draws = 0
 
-        # Start with current hero_player (alternating for symmetric self-play)
-        obs, info = self.env.reset(
-            seed=None, options={"hero_player": self._current_hero_player}
-        )
-        episode_reward = 0.0
-        episode_length = 0
+        steps_collected = 0
 
         while steps_collected < self.config.steps_per_iteration:
-            # Get action from network
-            legal_mask = info["legal_actions"]
-            legal_mask_padded = self._pad_legal_mask(legal_mask)
-            obs_tensors = observation_to_tensors(obs, self.config.device)
+            # Batch observations to tensors
+            obs_tensors = self._batch_obs_to_tensors(obs)
+
+            # Pad legal masks to full action space (300)
+            legal_masks_padded = self._pad_legal_masks(legal_masks)
 
             with torch.no_grad():
-                logits, value = self.network(obs_tensors)
-                logits = logits.squeeze(0)
+                # Batched forward pass: (num_envs, 300), (num_envs, 1)
+                logits, values = self.network(obs_tensors)
 
-                # Mask illegal actions (use padded mask)
-                legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(
+                # Mask illegal actions
+                mask_tensor = torch.from_numpy(legal_masks_padded).to(
                     self.config.device
                 )
-                logits[~legal_mask_tensor] = -float("inf")
+                logits[~mask_tensor] = -float("inf")
 
-                # Sample action
+                # Sample actions from all envs
                 probs = F.softmax(logits, dim=-1)
-                action_dist = torch.distributions.Categorical(probs)
-                action = action_dist.sample()
-                log_prob = action_dist.log_prob(action)
+                dist = torch.distributions.Categorical(probs)
+                actions = dist.sample()  # (num_envs,)
+                log_probs = dist.log_prob(actions)  # (num_envs,)
 
-            # Store experience (store padded mask for consistency)
-            exp = Experience(
-                observation=obs.copy(),  # Numpy dict
-                action=int(action.item()),
-                log_prob=float(log_prob.item()),
-                value=float(value.item()),
-                reward=0.0,  # Will be filled in next step
-                done=False,
-                legal_mask=legal_mask_padded.copy(),
+            # Step all envs
+            next_obs, rewards, terminateds, truncateds, next_infos = self.vec_env.step(
+                actions.cpu().numpy()
             )
+            dones = terminateds | truncateds
+            next_legal_masks = self.vec_env.get_legal_masks()
 
-            # Take step
-            next_obs, reward, terminated, truncated, next_info = self.env.step(
-                int(action.item())
-            )
-            done = terminated or truncated
-
-            # Update experience with reward and done
-            exp.reward = reward
-            exp.done = done
-            self.experience_buffer.add(exp)
-
-            episode_reward += reward
-            episode_length += 1
-            steps_collected += 1
-            self.total_steps += 1
-
-            if done:
-                episodes_completed += 1
-                episode_rewards.append(episode_reward)
-                episode_lengths.append(episode_length)
-                if next_info.get("hero_won", False):
-                    wins += 1
-                if next_info.get("hero_draw", False):
-                    draws += 1
-
-                # Alternate hero_player for symmetric self-play
-                self._current_hero_player = (
-                    self._current_hero_player + 1
-                ) % self.config.num_players
-                obs, info = self.env.reset(
-                    seed=None, options={"hero_player": self._current_hero_player}
+            # Store experiences for all envs
+            for i in range(num_envs):
+                exp = Experience(
+                    observation={k: v[i].copy() for k, v in obs.items()},
+                    action=int(actions[i].item()),
+                    log_prob=float(log_probs[i].item()),
+                    value=float(values[i].item()),
+                    reward=float(rewards[i]),
+                    done=bool(dones[i]),
+                    legal_mask=legal_masks_padded[i].copy(),
                 )
-                episode_reward = 0.0
-                episode_length = 0
-            else:
-                obs = next_obs
-                info = next_info
+                self.experience_buffer.add(exp)
 
-        # Store last obs/done for advantage computation
+            # Update per-env episode tracking
+            episode_rewards += rewards
+            episode_lengths += 1
+
+            # Handle completed episodes
+            for i in range(num_envs):
+                if dones[i]:
+                    completed_rewards.append(float(episode_rewards[i]))
+                    completed_lengths.append(int(episode_lengths[i]))
+
+                    # Check win/draw from terminal info
+                    terminal_info = next_infos[i].get("terminal_info", {})
+                    if terminal_info.get("hero_won", False):
+                        wins += 1
+                    if terminal_info.get("hero_draw", False):
+                        draws += 1
+
+                    # Reset tracking for this env
+                    episode_rewards[i] = 0.0
+                    episode_lengths[i] = 0
+
+            obs = next_obs
+            legal_masks = next_legal_masks
+            steps_collected += num_envs
+            self.total_steps += num_envs
+
+        # Store last obs/dones for advantage computation
         self.last_obs = obs
-        self.last_done = done
+        self.last_dones = dones
 
+        episodes_completed = len(completed_rewards)
         return {
             "collect/mean_episode_reward": float(
-                np.mean(episode_rewards) if episode_rewards else 0.0
+                np.mean(completed_rewards) if completed_rewards else 0.0
             ),
             "collect/mean_episode_length": float(
-                np.mean(episode_lengths) if episode_lengths else 0.0
+                np.mean(completed_lengths) if completed_lengths else 0.0
             ),
             "collect/win_rate": float(
                 wins / episodes_completed if episodes_completed > 0 else 0.0
@@ -316,16 +316,27 @@ class PPOTrainer:
         """
         Compute bootstrap value for GAE.
 
+        With vectorized envs, experiences are stored sequentially (env 0, 1, ..., N-1
+        per step). The last experience in buffer is from env N-1. We use that env's
+        value estimate if not done, else 0.
+
         Returns:
             Value estimate for last state (0 if terminal)
         """
-        if self.last_done or self.last_obs is None:
+        if self.last_obs is None or self.last_dones is None:
             return 0.0
-        else:
-            obs_tensors = observation_to_tensors(self.last_obs, self.config.device)
-            with torch.no_grad():
-                _, value = self.network(obs_tensors)
-            return float(value.item())
+
+        # Last experience is from env N-1
+        last_env_idx = self.config.num_envs - 1
+        if self.last_dones[last_env_idx]:
+            return 0.0
+
+        # Get value for last env's observation
+        last_obs = {k: v[last_env_idx : last_env_idx + 1] for k, v in self.last_obs.items()}
+        obs_tensors = self._batch_obs_to_tensors(last_obs)
+        with torch.no_grad():
+            _, value = self.network(obs_tensors)
+        return float(value.item())
 
     def _train_epochs(self) -> Dict[str, float]:
         """
@@ -488,65 +499,97 @@ class PPOTrainer:
         """Update opponent network with current policy."""
         self.opponent_network.load_state_dict(self.network.state_dict())
 
-    def _create_env(self) -> AzulEnv:
+    def _create_vec_env(self) -> VecAzulEnv:
         """
-        Create environment with self-play opponent.
+        Create vectorized environment with self-play opponents.
 
         Returns:
-            AzulEnv with SelfPlayOpponent
+            VecAzulEnv with SelfPlayOpponent for each env
         """
-
-        # Create policy function for opponent
-        def opponent_policy_fn(state, legal_mask, player_idx):
-            obs = self.obs_builder.build(state, hero_player=player_idx)
-            obs_tensors = observation_to_tensors(obs, self.config.device)
-
-            # Pad legal mask to full action space
-            legal_mask_padded = self._pad_legal_mask(legal_mask)
-
-            with torch.no_grad():
-                logits, _ = self.opponent_network(obs_tensors)
-                logits = logits.squeeze(0)
-
-                # Mask illegal actions
-                legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(
-                    self.config.device
-                )
-                logits[~legal_mask_tensor] = -float("inf")
-
-                # Sample action
-                probs = F.softmax(logits, dim=-1)
-                action_idx = int(torch.multinomial(probs, 1).item())
-
-            return action_idx
-
-        # Get num_factories for SelfPlayOpponent
         num_factories = FACTORIES_BY_PLAYER_COUNT[self.config.num_players]
 
-        opponent = SelfPlayOpponent(opponent_policy_fn, num_factories)
+        def make_opponent_policy():
+            """Factory to create independent opponent policy instances."""
+
+            def opponent_policy_fn(state, legal_mask, player_idx):
+                obs = self.obs_builder.build(state, hero_player=player_idx)
+                # Convert single observation to batched format
+                obs_dict = {k: v[np.newaxis, ...] for k, v in obs.to_dict().items()}
+                obs_tensors = self._batch_obs_to_tensors(obs_dict)
+
+                # Pad legal mask to full action space
+                legal_mask_padded = self._pad_single_mask(legal_mask)
+
+                with torch.no_grad():
+                    logits, _ = self.opponent_network(obs_tensors)
+                    logits = logits.squeeze(0)
+
+                    # Mask illegal actions
+                    legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(
+                        self.config.device
+                    )
+                    logits[~legal_mask_tensor] = -float("inf")
+
+                    # Sample action
+                    probs = F.softmax(logits, dim=-1)
+                    action_idx = int(torch.multinomial(probs, 1).item())
+
+                return action_idx
+
+            return SelfPlayOpponent(opponent_policy_fn, num_factories)
 
         reward_config = RewardConfig(
             score_differential_weight=self.config.score_differential_weight,
             terminal_score_diff_weight=self.config.terminal_score_diff_weight,
         )
 
-        return AzulEnv(
+        return VecAzulEnv(
+            num_envs=self.config.num_envs,
             num_players=self.config.num_players,
-            hero_player=0,
-            opponent_policy=opponent,
-            seed=self.config.seed,
+            make_opponent_policy=make_opponent_policy,
             reward_config=reward_config,
+            base_seed=self.config.seed,
         )
 
-    def _pad_legal_mask(self, legal_mask: np.ndarray) -> np.ndarray:
+    def _batch_obs_to_tensors(
+        self, obs: Dict[str, np.ndarray]
+    ) -> Dict[str, torch.Tensor]:
         """
-        Pad legal mask to full action space size (300).
+        Convert batched observation dict to tensor dict.
 
-        The network always outputs 300 logits (max action space for 4 players),
-        but actual action space varies by player count:
-        - 2 players: 180 actions
-        - 3 players: 240 actions
-        - 4 players: 300 actions
+        Args:
+            obs: Dict of numpy arrays with shape (batch, ...)
+
+        Returns:
+            Dict of tensors on configured device
+        """
+        return {
+            k: torch.from_numpy(v).to(self.config.device)
+            for k, v in obs.items()
+        }
+
+    def _pad_legal_masks(self, legal_masks: np.ndarray) -> np.ndarray:
+        """
+        Pad legal masks to full action space size (300).
+
+        Args:
+            legal_masks: Boolean array of shape (num_envs, action_space_size)
+
+        Returns:
+            Padded boolean array of shape (num_envs, 300)
+        """
+        if legal_masks.shape[1] == 300:
+            return legal_masks
+
+        # Pad to 300 with False (illegal actions)
+        num_envs = legal_masks.shape[0]
+        padded = np.zeros((num_envs, 300), dtype=np.bool_)
+        padded[:, : legal_masks.shape[1]] = legal_masks
+        return padded
+
+    def _pad_single_mask(self, legal_mask: np.ndarray) -> np.ndarray:
+        """
+        Pad single legal mask to full action space size (300).
 
         Args:
             legal_mask: Boolean mask from environment (action_space_size,)
@@ -557,7 +600,6 @@ class PPOTrainer:
         if len(legal_mask) == 300:
             return legal_mask
 
-        # Pad to 300 with False (illegal actions)
         padded = np.zeros(300, dtype=np.bool_)
         padded[: len(legal_mask)] = legal_mask
         return padded
@@ -629,8 +671,8 @@ class PPOTrainer:
         self.current_iteration = iteration
         self.total_steps = total_steps
 
-        # Recreate environment (opponent network was updated)
-        self.env = self._create_env()
+        # Recreate vectorized environment (opponent network was updated)
+        self.vec_env = self._create_vec_env()
 
     def close(self) -> None:
         """Close resources (TensorBoard writer)."""

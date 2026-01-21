@@ -28,6 +28,9 @@ def parse_args():
         "--num-epochs", type=int, default=4, help="Training epochs per iteration"
     )
     parser.add_argument("--batch-size", type=int, default=256, help="Minibatch size")
+    parser.add_argument(
+        "--num-envs", type=int, default=8, help="Parallel environments for collection"
+    )
 
     # PPO hyperparameters
     parser.add_argument("--lr", type=float, default=3e-4, help="Learning rate")
@@ -129,6 +132,7 @@ def main():
         steps_per_iteration=args.steps_per_iter,
         num_epochs=args.num_epochs,
         batch_size=args.batch_size,
+        num_envs=args.num_envs,
         opponent_update_freq=args.opponent_update_freq,
         eval_frequency=args.eval_frequency,
         eval_episodes=args.eval_episodes,
@@ -165,6 +169,7 @@ def main():
     print(f"Total iterations: {args.iterations}")
     print(f"Steps per iteration: {config.steps_per_iteration}")
     print(f"Batch size: {config.batch_size}")
+    print(f"Num envs: {config.num_envs}")
     print(f"Num epochs: {config.num_epochs}")
     print(f"Learning rate: {config.learning_rate}")
     print(f"Gamma (discount): {config.gamma}")
