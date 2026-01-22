@@ -216,6 +216,7 @@ class TestPlayerBoard:
         tiles = [TileColor.BLACK]
         board.place_in_pattern_line(tiles, 3)
 
+        assert board.pattern_lines[3] is not None
         color, count = board.pattern_lines[3]
         assert color == TileColor.BLACK
         assert count == 1

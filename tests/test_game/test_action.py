@@ -502,6 +502,8 @@ class TestActionRegistry:
             if first_center_idx is not None and first_factory_idx is not None:
                 break
 
+        assert first_center_idx is not None, "No center actions found"
+        assert first_factory_idx is not None, "No factory actions found"
         assert first_center_idx < first_factory_idx, "Center actions should come before factory actions"
 
     # ===== No Duplicates Tests =====

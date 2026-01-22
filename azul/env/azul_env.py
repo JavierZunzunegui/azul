@@ -78,6 +78,7 @@ class AzulEnv(gymnasium.Env):
 
     def reset(
         self,
+        *,
         seed: int | None = None,
         options: dict[str, Any] | None = None,
     ) -> tuple[dict[str, npt.NDArray[np.float32]], dict[str, Any]]:

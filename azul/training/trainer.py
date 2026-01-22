@@ -226,6 +226,7 @@ class PPOTrainer:
         draws = 0
 
         steps_collected = 0
+        dones = np.zeros(num_envs, dtype=np.bool_)
 
         while steps_collected < self.config.steps_per_iteration:
             # Batch observations to tensors
@@ -472,13 +473,13 @@ class PPOTrainer:
         adv_std = float(first_batch["advantages"].std().item())
 
         return {
-            "train/policy_loss": np.mean(policy_losses),
-            "train/value_loss": np.mean(value_losses),
-            "train/entropy": np.mean(entropies),
-            "train/clip_fraction": np.mean(clip_fractions),
+            "train/policy_loss": float(np.mean(policy_losses)),
+            "train/value_loss": float(np.mean(value_losses)),
+            "train/entropy": float(np.mean(entropies)),
+            "train/clip_fraction": float(np.mean(clip_fractions)),
             "train/learning_rate": self.config.learning_rate,
-            "train/kl_divergence": np.mean(kl_divergences),
-            "train/grad_norm": np.mean(grad_norms),
+            "train/kl_divergence": float(np.mean(kl_divergences)),
+            "train/grad_norm": float(np.mean(grad_norms)),
             "train/explained_variance": explained_var,
             "train/advantage_mean": adv_mean,
             "train/advantage_std": adv_std,

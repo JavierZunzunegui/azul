@@ -94,8 +94,8 @@ class TestSelfPlayOpponent:
         num_factories = 5
 
         # Create a simple policy that always selects first legal action
-        def simple_policy(state, legal_mask, player_idx):
-            return np.argmax(legal_mask)
+        def simple_policy(state, legal_mask, player_idx) -> int:
+            return int(np.argmax(legal_mask))
 
         opponent = SelfPlayOpponent(simple_policy, num_factories=num_factories)
 
@@ -131,9 +131,9 @@ class TestSelfPlayOpponent:
 
         received_masks = []
 
-        def capture_policy(state, legal_mask, player_idx):
+        def capture_policy(state, legal_mask, player_idx) -> int:
             received_masks.append(legal_mask.copy())
-            return np.argmax(legal_mask)
+            return int(np.argmax(legal_mask))
 
         opponent = SelfPlayOpponent(capture_policy, num_factories=num_factories)
 
@@ -169,9 +169,9 @@ class TestSelfPlayOpponent:
 
         received_player_indices = []
 
-        def tracking_policy(state, legal_mask, player_idx):
+        def tracking_policy(state, legal_mask, player_idx) -> int:
             received_player_indices.append(player_idx)
-            return np.argmax(legal_mask)
+            return int(np.argmax(legal_mask))
 
         opponent = SelfPlayOpponent(tracking_policy, num_factories=num_factories)
 

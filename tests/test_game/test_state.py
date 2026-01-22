@@ -449,8 +449,9 @@ class TestGameState:
             prev_player = (game.current_player - 1) % game.num_players
             board = game.player_boards[prev_player]
 
-            if board.pattern_lines[line_idx]:
-                tile_color, count = board.pattern_lines[line_idx]
+            pattern_line = board.pattern_lines[line_idx]
+            if pattern_line is not None:
+                tile_color, count = pattern_line
                 assert tile_color == color
                 assert count > 0
 

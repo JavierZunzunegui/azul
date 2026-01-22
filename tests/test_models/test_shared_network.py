@@ -116,10 +116,16 @@ class TestAzulNetwork:
         loss = logits.sum() + value.sum()
         loss.backward()
         # Check gradients exist for key components
-        assert net.trunk_input[0].weight.grad is not None
-        assert net.trunk_blocks[0].linear1.weight.grad is not None
+        trunk_input_linear = net.trunk_input[0]
+        assert isinstance(trunk_input_linear, torch.nn.Linear)
+        assert trunk_input_linear.weight.grad is not None
+        first_block = net.trunk_blocks[0]
+        assert isinstance(first_block, ResidualBlock)
+        assert first_block.linear1.weight.grad is not None
         assert net.policy_head.weight.grad is not None
-        assert net.value_head[0].weight.grad is not None
+        value_head_linear = net.value_head[0]
+        assert isinstance(value_head_linear, torch.nn.Linear)
+        assert value_head_linear.weight.grad is not None
 
     def test_opponent_masking(self):
         """Opponent encoding should respect the mask."""

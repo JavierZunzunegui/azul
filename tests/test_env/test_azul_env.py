@@ -49,12 +49,14 @@ class TestAzulEnvCreation:
         """Test action space size for 2 players."""
         env = AzulEnv(num_players=2)
         # (5 factories + 1 center) * 5 colors * 6 targets = 180
+        assert isinstance(env.action_space, gymnasium.spaces.Discrete)
         assert env.action_space.n == 180
 
     def test_action_space_size_4_players(self):
         """Test action space size for 4 players."""
         env = AzulEnv(num_players=4)
         # (9 factories + 1 center) * 5 colors * 6 targets = 300
+        assert isinstance(env.action_space, gymnasium.spaces.Discrete)
         assert env.action_space.n == 300
 
     def test_observation_space_is_dict(self):
@@ -130,7 +132,7 @@ class TestAzulEnvStep:
         env.reset(seed=42)
 
         mask = env.get_legal_action_mask()
-        action = np.argmax(mask)  # First legal action
+        action = int(np.argmax(mask))  # First legal action
 
         result = env.step(action)
 
@@ -143,7 +145,7 @@ class TestAzulEnvStep:
         env.reset(seed=42)
 
         mask = env.get_legal_action_mask()
-        action = np.argmax(mask)
+        action = int(np.argmax(mask))
 
         obs, reward, terminated, truncated, info = env.step(action)
 
@@ -156,7 +158,7 @@ class TestAzulEnvStep:
         env.reset(seed=42)
 
         mask = env.get_legal_action_mask()
-        action = np.argmax(mask)
+        action = int(np.argmax(mask))
 
         obs, reward, terminated, truncated, info = env.step(action)
 
@@ -168,7 +170,7 @@ class TestAzulEnvStep:
         env.reset(seed=42)
 
         mask = env.get_legal_action_mask()
-        action = np.argmax(mask)
+        action = int(np.argmax(mask))
 
         obs, reward, terminated, truncated, info = env.step(action)
 
@@ -180,7 +182,7 @@ class TestAzulEnvStep:
         env.reset(seed=42)
 
         mask = env.get_legal_action_mask()
-        action = np.argmax(mask)
+        action = int(np.argmax(mask))
 
         obs, reward, terminated, truncated, info = env.step(action)
 
@@ -192,7 +194,7 @@ class TestAzulEnvStep:
         env.reset(seed=42)
 
         mask = env.get_legal_action_mask()
-        action = np.argmax(mask)
+        action = int(np.argmax(mask))
 
         obs, reward, terminated, truncated, info = env.step(action)
 
@@ -256,6 +258,7 @@ class TestAzulEnvLegalActionMask:
         env.reset(seed=42)
 
         mask = env.get_legal_action_mask()
+        assert env.state is not None
         legal_actions = env.state.get_legal_actions(env.hero_player)
 
         # Mask should have same number of True values as legal actions
@@ -406,15 +409,17 @@ class TestAzulEnvMultiPlayer:
         env.reset(seed=42)
 
         # After reset, it should be hero's turn
+        assert env.state is not None
         assert env.state.current_player == 0
 
         # Take a step
         mask = env.get_legal_action_mask()
-        action = np.argmax(mask)
+        action = int(np.argmax(mask))
         env.step(action)
 
         # After step, opponent should have moved, and it should be hero's turn again
         # (unless game ended)
+        assert env.state is not None
         if not env.state.is_terminal():
             assert env.state.current_player == 0
 
@@ -424,6 +429,7 @@ class TestAzulEnvMultiPlayer:
         obs, info = env.reset(seed=42)
 
         # After opponent (player 0) moves, it should be hero's (player 1) turn
+        assert env.state is not None
         assert env.state.current_player == 1
 
         # Should be able to take actions
@@ -492,6 +498,8 @@ class TestAzulEnvGymnasiumCompliance:
             check_reset_return_type,
             check_reset_options,
             check_reset_seed_determinism,
+        )
+        from gymnasium.utils.passive_env_checker import (
             check_observation_space,
             check_action_space,
         )
