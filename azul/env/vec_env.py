@@ -1,5 +1,6 @@
 """Vectorized Azul environment for parallel rollout collection."""
 
+import random
 from typing import Any, Callable
 
 import numpy as np
@@ -25,7 +26,7 @@ class VecAzulEnv:
         num_players: int,
         make_opponent_policy: Callable[[], OpponentPolicy],
         reward_config: RewardConfig | None = None,
-        base_seed: int = 42,
+        base_seed: int | None = None,
     ):
         """
         Initialize vectorized environment.
@@ -36,10 +37,15 @@ class VecAzulEnv:
             make_opponent_policy: Factory function that creates opponent policies
                                   (called once per env for independent instances)
             reward_config: Reward configuration (shared across envs)
-            base_seed: Base random seed (each env gets base_seed + i)
+            base_seed: Base random seed (each env gets base_seed + i).
+                       None means generate a random base seed.
         """
         self.num_envs = num_envs
         self.num_players = num_players
+
+        # Generate random base seed if not provided
+        if base_seed is None:
+            base_seed = random.randint(0, 2**31 - 1)
 
         # Track hero player per env for symmetric self-play
         self._hero_players = [i % num_players for i in range(num_envs)]

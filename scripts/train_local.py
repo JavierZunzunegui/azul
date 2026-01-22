@@ -62,7 +62,7 @@ def parse_args():
     parser.add_argument(
         "--players", type=int, default=2, choices=[2, 3, 4], help="Number of players"
     )
-    parser.add_argument("--seed", type=int, default=42, help="Random seed")
+    parser.add_argument("--seed", type=int, default=None, help="Random seed (default: random)")
 
     # Self-play
     parser.add_argument(
@@ -146,7 +146,9 @@ def main():
 
     # Create components
     checkpoint_manager = CheckpointManager(checkpoint_dir=args.checkpoint_dir)
-    evaluator = Evaluator(num_players=args.players, device=device, seed=args.seed)
+    # Evaluator uses fixed seed for reproducible comparisons across training
+    eval_seed = args.seed if args.seed is not None else 42
+    evaluator = Evaluator(num_players=args.players, device=device, seed=eval_seed)
 
     # Create trainer
     trainer = PPOTrainer(network, config, checkpoint_manager, evaluator, args.log_dir)
@@ -184,7 +186,7 @@ def main():
     print(f"Eval frequency: {config.eval_frequency}")
     print(f"Eval episodes: {config.eval_episodes}")
     print(f"Players: {config.num_players}")
-    print(f"Seed: {config.seed}")
+    print(f"Seed: {config.seed if config.seed is not None else 'random'}")
     print(f"Device: {device}")
     print(f"Checkpoint dir: {args.checkpoint_dir}")
     print(f"TensorBoard log dir: {args.log_dir}")

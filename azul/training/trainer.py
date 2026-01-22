@@ -56,7 +56,7 @@ class PPOConfig:
     # Environment
     num_players: int = 2
     device: str = "cpu"
-    seed: int = 42
+    seed: int | None = None  # Random seed; None means use random seed each run
 
 
 class PPOTrainer:
