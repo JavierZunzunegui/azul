@@ -52,8 +52,9 @@ pip install -e ".[dev]"
 # Run tests (once implemented)
 python -m pytest
 
-# Run type checker
+# Run type checkers
 python -m mypy azul/
+pyright ./
 
 # Run linter and code formatter
 python -m ruff check .
