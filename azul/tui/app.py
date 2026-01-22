@@ -1,0 +1,296 @@
+"""Main TUI application for Azul."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import torch
+from textual.app import App, ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.widgets import Static, Footer
+
+from azul.game.state import GameState
+from azul.game.constants import GamePhase
+from azul.game.action import Action
+from azul.agents.base_agent import BaseAgent
+from azul.agents.random_agent import RandomAgent
+from azul.agents.neural_agent import NeuralAgent
+from azul.models.shared_network import AzulNetwork
+from azul.tui.widgets import (
+    FactoriesWidget,
+    PlayerBoardWidget,
+    ActionListWidget,
+    StatusBarWidget,
+)
+
+
+class AzulTUIApp(App):
+    """Main TUI application for playing Azul."""
+
+    CSS_PATH = "styles.tcss"
+
+    BINDINGS = [
+        ("q", "quit", "Quit"),
+        ("up", "move_up", "Up"),
+        ("down", "move_down", "Down"),
+        ("enter", "select_action", "Select"),
+    ]
+
+    # Constructor parameters
+    num_players: int
+    seed: int | None
+    human_players: set[int]
+    checkpoint_path: str | None
+    ai_delay: float
+
+    # Game state
+    game_state: GameState | None
+    agents: list[BaseAgent]
+    legal_actions: list[Action]
+    neural_network: AzulNetwork | None
+
+    # Widget references
+    factories_widget: FactoriesWidget | None
+    player_board_widgets: list[PlayerBoardWidget]
+    action_list: ActionListWidget | None
+    status_bar: StatusBarWidget | None
+
+    def __init__(
+        self,
+        num_players: int = 2,
+        seed: int | None = None,
+        human_players: set[int] | None = None,
+        checkpoint_path: str | None = None,
+        ai_delay: float = 0.5,
+    ) -> None:
+        """
+        Initialize the TUI application.
+
+        Args:
+            num_players: Number of players (2-4)
+            seed: Random seed for reproducibility
+            human_players: Set of player IDs controlled by humans
+            checkpoint_path: Path to neural network checkpoint for AI
+            ai_delay: Delay between AI moves in seconds
+        """
+        super().__init__()
+        self.num_players = num_players
+        self.seed = seed
+        self.human_players = human_players or {0}
+        self.checkpoint_path = checkpoint_path
+        self.ai_delay = ai_delay
+
+        self.game_state = None
+        self.agents = []
+        self.legal_actions = []
+        self.neural_network = None
+
+        self.factories_widget = None
+        self.player_board_widgets = []
+        self.action_list = None
+        self.status_bar = None
+
+    def compose(self) -> ComposeResult:
+        """Create child widgets."""
+        # Factories panel
+        self.factories_widget = FactoriesWidget(id="factories")
+
+        # Player boards
+        self.player_board_widgets = [
+            PlayerBoardWidget(
+                player_id=i,
+                is_human=(i in self.human_players),
+                classes="player-board",
+            )
+            for i in range(self.num_players)
+        ]
+
+        # Action list
+        self.action_list = ActionListWidget(id="actions")
+
+        # Status bar
+        self.status_bar = StatusBarWidget(id="status")
+
+        # Layout
+        yield Horizontal(
+            self.factories_widget,
+            Vertical(*self.player_board_widgets, id="player-boards"),
+            id="main-content",
+        )
+        yield self.action_list
+        yield self.status_bar
+        yield Static(
+            "[dim][↑↓] Navigate  [Enter] Select  [q] Quit[/]",
+            id="footer",
+        )
+        yield Footer()
+
+    def on_mount(self) -> None:
+        """Initialize game on mount."""
+        self._load_neural_network()
+        self._start_new_game()
+        self._update_display()
+        self._check_ai_turn()
+        # Focus the action list for keyboard navigation
+        if self.action_list:
+            self.action_list.focus()
+
+    def _load_neural_network(self) -> None:
+        """Load neural network from checkpoint if provided."""
+        if self.checkpoint_path:
+            path = Path(self.checkpoint_path)
+            if path.exists():
+                checkpoint = torch.load(path, weights_only=False)
+                self.neural_network = AzulNetwork()
+                self.neural_network.load_state_dict(checkpoint["network_state_dict"])
+                self.neural_network.eval()
+
+    def _start_new_game(self) -> None:
+        """Initialize game state and agents."""
+        self.game_state = GameState(self.num_players, seed=self.seed)
+
+        # Create agents
+        self.agents = []
+        for i in range(self.num_players):
+            if i in self.human_players:
+                # Placeholder - humans are handled by the TUI
+                self.agents.append(_DummyHumanAgent(i))
+            elif self.neural_network is not None:
+                self.agents.append(
+                    NeuralAgent(i, self.neural_network, deterministic=True)
+                )
+            else:
+                seed = (self.seed + i) if self.seed else None
+                self.agents.append(RandomAgent(i, seed=seed))
+
+    def _update_display(self) -> None:
+        """Refresh all widgets with current game state."""
+        if self.game_state is None:
+            return
+
+        # Update factories
+        if self.factories_widget:
+            self.factories_widget.update_state(self.game_state)
+
+        # Update player boards
+        for widget in self.player_board_widgets:
+            board = self.game_state.player_boards[widget.player_id]
+            is_current = widget.player_id == self.game_state.current_player
+            widget.update_board(board, is_current)
+
+        # Update action list (only if human turn)
+        if self.action_list:
+            current_player = self.game_state.current_player
+            if current_player in self.human_players:
+                self.legal_actions = self.game_state.get_legal_actions()
+                self.action_list.update_actions(self.legal_actions, self.game_state)
+                self.action_list.set_enabled(True)
+            else:
+                self.action_list.update_actions([], self.game_state)
+                self.action_list.set_enabled(False)
+
+        # Update status
+        if self.status_bar:
+            current_player = self.game_state.current_player
+            is_human = current_player in self.human_players
+            self.status_bar.update_status(
+                self.game_state.round_number,
+                current_player,
+                is_human,
+            )
+
+    def _check_ai_turn(self) -> None:
+        """If current player is AI, schedule AI action."""
+        if self.game_state is None:
+            return
+
+        if self.game_state.phase == GamePhase.GAME_OVER:
+            self._handle_game_over()
+            return
+
+        current_player = self.game_state.current_player
+        if current_player not in self.human_players:
+            # Show AI thinking message
+            if self.status_bar:
+                self.status_bar.update_status(
+                    self.game_state.round_number,
+                    current_player,
+                    is_human=False,
+                    message=f"Player {current_player} (AI) thinking...",
+                )
+            # Schedule AI turn
+            self.set_timer(self.ai_delay, self._execute_ai_turn)
+
+    def _execute_ai_turn(self) -> None:
+        """Execute AI action."""
+        if self.game_state is None:
+            return
+
+        current_player = self.game_state.current_player
+        agent = self.agents[current_player]
+
+        # Get legal actions and select one
+        legal_actions = self.game_state.get_legal_actions()
+        if not legal_actions:
+            return
+
+        action = agent.select_action(self.game_state, legal_actions)
+        self._apply_action(action)
+
+    def _apply_action(self, action: Action) -> None:
+        """Apply action and advance game state."""
+        if self.game_state is None:
+            return
+
+        self.game_state.apply_action(action)
+        self._update_display()
+        self._check_ai_turn()
+
+    def _handle_game_over(self) -> None:
+        """Display game over screen."""
+        if self.game_state is None:
+            return
+
+        winners = self.game_state.get_winners()
+        scores = [board.score for board in self.game_state.player_boards]
+
+        if self.status_bar:
+            self.status_bar.show_game_over(winners, scores)
+
+        # Disable action list
+        if self.action_list:
+            self.action_list.set_enabled(False)
+
+    # Key bindings
+
+    def action_move_up(self) -> None:
+        """Move selection up."""
+        if self.action_list:
+            self.action_list.select_previous()
+
+    def action_move_down(self) -> None:
+        """Move selection down."""
+        if self.action_list:
+            self.action_list.select_next()
+
+    def action_select_action(self) -> None:
+        """Handle human player action selection."""
+        if self.game_state is None or self.action_list is None:
+            return
+
+        current_player = self.game_state.current_player
+        if current_player not in self.human_players:
+            return  # Not human's turn
+
+        action = self.action_list.get_selected_action()
+        if action:
+            self._apply_action(action)
+
+
+class _DummyHumanAgent(BaseAgent):
+    """Placeholder agent for human players (actual selection handled by TUI)."""
+
+    def select_action(self, state: GameState, legal_actions: list[Action]) -> Action:
+        """Should never be called - TUI handles human input."""
+        del state, legal_actions  # Unused
+        raise RuntimeError("Human action selection should be handled by TUI")

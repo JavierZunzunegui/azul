@@ -1,0 +1,322 @@
+"""TUI widgets for Azul game display."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from rich.text import Text
+from textual.containers import ScrollableContainer
+from textual.widgets import Static
+from textual.reactive import reactive
+
+from azul.game.action import Action
+from azul.game.constants import (
+    PATTERN_LINE_SIZES,
+    WALL_SIZE,
+    WALL_PATTERN,
+    FLOOR_PENALTIES,
+)
+from azul.tui.colors import (
+    tile_markup,
+    empty_slot_markup,
+    wall_empty_markup,
+    wall_filled_markup,
+)
+
+if TYPE_CHECKING:
+    from azul.game.state import GameState
+    from azul.game.player_board import PlayerBoard
+
+
+class FactoriesWidget(Static):
+    """Displays all factories and center pool."""
+
+    def update_state(self, game_state: GameState) -> None:
+        """Refresh display from game state."""
+        lines: list[str] = []
+        lines.append("[bold]Factories[/]")
+        lines.append("")
+
+        # Display factories in rows of 3
+        for i, factory in enumerate(game_state.factories):
+            if factory:
+                tiles = " ".join(tile_markup(t) for t in factory)
+            else:
+                tiles = "[dim](empty)[/]"
+            lines.append(f"  {i}: {tiles}")
+
+        lines.append("")
+        lines.append("[bold]Center[/]")
+
+        if game_state.center:
+            center_tiles = " ".join(tile_markup(t) for t in game_state.center)
+            lines.append(f"  {center_tiles}")
+        else:
+            lines.append("  [dim](empty)[/]")
+
+        self.update(Text.from_markup("\n".join(lines)))
+
+
+class PlayerBoardWidget(Static):
+    """Displays a single player's board."""
+
+    player_id: int
+    is_human: bool
+
+    def __init__(
+        self,
+        player_id: int,
+        is_human: bool = False,
+        **kwargs,
+    ) -> None:
+        super().__init__(**kwargs)
+        self.player_id = player_id
+        self.is_human = is_human
+
+    def update_board(
+        self,
+        board: PlayerBoard,
+        is_current: bool,
+    ) -> None:
+        """Update display from player board."""
+        lines: list[str] = []
+
+        # Header
+        label = f"Player {self.player_id}"
+        if self.is_human:
+            label += " (You)"
+        if is_current:
+            label = f"[bold yellow]> {label}[/]"
+        else:
+            label = f"  {label}"
+        lines.append(label)
+        lines.append(f"  Score: [bold]{board.score}[/]")
+        lines.append("")
+
+        # Pattern lines and wall side by side
+        lines.append("  [underline]Lines[/]      [underline]Wall[/]")
+
+        for row in range(WALL_SIZE):
+            # Pattern line (right-aligned to show capacity)
+            line_size = PATTERN_LINE_SIZES[row]
+            pattern = board.pattern_lines[row]
+
+            if pattern is not None:
+                color, count = pattern
+                empty_count = line_size - count
+                pattern_str = empty_slot_markup() * empty_count + tile_markup(color) * count
+            else:
+                pattern_str = empty_slot_markup() * line_size
+
+            # Right-align pattern line (max 5 chars)
+            padding = " " * (5 - line_size)
+            pattern_display = padding + pattern_str
+
+            # Wall row
+            wall_row_parts: list[str] = []
+            for col in range(WALL_SIZE):
+                if board.wall[row, col]:
+                    wall_row_parts.append(wall_filled_markup(WALL_PATTERN[row][col]))
+                else:
+                    wall_row_parts.append(wall_empty_markup(WALL_PATTERN[row][col]))
+            wall_str = "".join(wall_row_parts)
+
+            lines.append(f"  {pattern_display}  {wall_str}")
+
+        # Floor line
+        lines.append("")
+        floor_parts: list[str] = []
+        for i, penalty in enumerate(FLOOR_PENALTIES):
+            if i < len(board.floor_line):
+                floor_parts.append(tile_markup(board.floor_line[i]))
+            else:
+                floor_parts.append(f"[dim]{abs(penalty)}[/]")
+        floor_str = " ".join(floor_parts)
+        lines.append(f"  Floor: {floor_str}")
+
+        self.update(Text.from_markup("\n".join(lines)))
+
+
+class ActionItem(Static):
+    """Single action item in the action list."""
+
+    action: Action
+    index: int
+    tile_count: int
+    _selected: bool
+
+    def __init__(
+        self,
+        action: Action,
+        index: int,
+        tile_count: int,
+        **kwargs,
+    ) -> None:
+        super().__init__(**kwargs)
+        self.action = action
+        self.index = index
+        self.tile_count = tile_count
+        self._selected = False
+
+    def set_selected(self, selected: bool) -> None:
+        """Set selection state and update display."""
+        if self._selected != selected:
+            self._selected = selected
+            if selected:
+                self.add_class("selected")
+            else:
+                self.remove_class("selected")
+            self.refresh()
+
+    def render(self) -> Text:
+        """Render the action item."""
+        # Format action
+        color = self.action.tile_color
+        source = (
+            f"Factory {self.action.source_id}"
+            if self.action.source_type == "factory"
+            else "Center"
+        )
+        target = (
+            f"Line {self.action.target_pattern_line}"
+            if self.action.target_pattern_line >= 0
+            else "Floor"
+        )
+
+        text = f"{tile_markup(color)}({self.tile_count}) from {source} -> {target}"
+
+        if self._selected:
+            return Text.from_markup(f"[reverse] > {text} [/]")
+        else:
+            return Text.from_markup(f"   {text}")
+
+
+class ActionListWidget(ScrollableContainer):
+    """Scrollable list of legal actions with keyboard navigation."""
+
+    BINDINGS = [
+        ("up", "select_previous", "Up"),
+        ("down", "select_next", "Down"),
+        ("k", "select_previous", "Up"),
+        ("j", "select_next", "Down"),
+    ]
+
+    selected_index = reactive(0)
+
+    actions: list[Action]
+    action_items: list[ActionItem]
+    _enabled: bool
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.can_focus = True
+        self.actions = []
+        self.action_items = []
+        self._enabled = True
+
+    def update_actions(
+        self,
+        actions: list[Action],
+        game_state: GameState,
+    ) -> None:
+        """Update the list of available actions."""
+        self.actions = actions
+        self.selected_index = 0
+
+        # Remove old items
+        self.remove_children()
+        self.action_items = []
+
+        if not actions:
+            self.mount(Static("[dim]No actions available[/]"))
+            return
+
+        # Group actions by source and color
+        for i, action in enumerate(actions):
+            # Calculate tile count
+            if action.source_type == "factory":
+                tile_count = game_state.factories[action.source_id].count(action.tile_color)
+            else:
+                tile_count = game_state.center.count(action.tile_color)
+
+            item = ActionItem(action, i, tile_count)
+            self.action_items.append(item)
+            self.mount(item)
+
+        # Update selection
+        self._update_selection()
+
+    def _update_selection(self) -> None:
+        """Update which item is selected."""
+        for i, item in enumerate(self.action_items):
+            item.set_selected(i == self.selected_index)
+
+    def watch_selected_index(self, value: int) -> None:
+        """React to selection changes."""
+        self._update_selection()
+        # Scroll selected item into view
+        if self.action_items and 0 <= value < len(self.action_items):
+            self.action_items[value].scroll_visible()
+
+    def action_select_next(self) -> None:
+        """Move selection down."""
+        if self._enabled and self.action_items:
+            self.selected_index = (self.selected_index + 1) % len(self.action_items)
+
+    def action_select_previous(self) -> None:
+        """Move selection up."""
+        if self._enabled and self.action_items:
+            self.selected_index = (self.selected_index - 1) % len(self.action_items)
+
+    def select_next(self) -> None:
+        """Public method for external calls."""
+        self.action_select_next()
+
+    def select_previous(self) -> None:
+        """Public method for external calls."""
+        self.action_select_previous()
+
+    def get_selected_action(self) -> Action | None:
+        """Get the currently selected action."""
+        if self.action_items and 0 <= self.selected_index < len(self.actions):
+            return self.actions[self.selected_index]
+        return None
+
+    def set_enabled(self, enabled: bool) -> None:
+        """Enable/disable the action list."""
+        self._enabled = enabled
+        if enabled:
+            self.remove_class("disabled")
+        else:
+            self.add_class("disabled")
+
+
+class StatusBarWidget(Static):
+    """Status bar showing game information."""
+
+    def update_status(
+        self,
+        round_number: int,
+        current_player: int,
+        is_human: bool,
+        message: str | None = None,
+    ) -> None:
+        """Update status text."""
+        player_type = "Your" if is_human else f"Player {current_player}'s"
+
+        if message:
+            text = f"Round {round_number} | {message}"
+        else:
+            text = f"Round {round_number} | {player_type} turn"
+
+        self.update(Text.from_markup(f"[bold]{text}[/]"))
+
+    def show_game_over(self, winners: list[int], scores: list[int]) -> None:
+        """Show game over message."""
+        if len(winners) == 1:
+            winner_text = f"Player {winners[0]} wins!"
+        else:
+            winner_text = f"Tie: Players {', '.join(str(w) for w in winners)}"
+
+        scores_text = " | ".join(f"P{i}: {s}" for i, s in enumerate(scores))
+        self.update(Text.from_markup(f"[bold yellow]GAME OVER - {winner_text}[/] | {scores_text}"))

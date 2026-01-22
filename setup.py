@@ -10,6 +10,7 @@ setup(
         "numpy>=1.24.0",
         "torch>=2.0.0",
         "pyyaml>=6.0",
+        "textual>=0.50.0",
     ],
     extras_require={
         "dev": [

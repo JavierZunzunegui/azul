@@ -1,0 +1,73 @@
+/* Azul TUI Stylesheet */
+
+Screen {
+    layout: vertical;
+}
+
+/* Main content area */
+#main-content {
+    layout: horizontal;
+    height: 1fr;
+}
+
+/* Factories panel */
+#factories {
+    width: 30%;
+    min-width: 25;
+    border: solid green;
+    padding: 1;
+}
+
+/* Player boards panel */
+#player-boards {
+    width: 70%;
+    layout: horizontal;
+    border: solid blue;
+}
+
+.player-board {
+    width: 1fr;
+    padding: 1;
+    border-right: solid $surface-lighten-2;
+}
+
+.player-board:last-child {
+    border-right: none;
+}
+
+/* Action list */
+#actions {
+    height: 12;
+    border: solid cyan;
+    padding: 0 1;
+}
+
+#actions.disabled {
+    opacity: 0.5;
+}
+
+ActionItem {
+    height: 1;
+}
+
+ActionItem.selected {
+    background: $accent;
+    color: $text;
+}
+
+/* Status bar */
+#status {
+    dock: bottom;
+    height: 1;
+    background: $primary;
+    padding: 0 1;
+}
+
+/* Footer with keybindings */
+#footer {
+    dock: bottom;
+    height: 1;
+    background: $surface;
+    color: $text-muted;
+    padding: 0 1;
+}
