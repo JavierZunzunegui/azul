@@ -6,27 +6,60 @@ import torch
 import torch.nn as nn
 
 
+class ResidualBlock(nn.Module):
+    """
+    Residual block with LayerNorm for stable deep training.
+
+    Architecture:
+        x → LayerNorm → Linear → ReLU → Linear → (+) → output
+        └─────────────────────────────────────────┘
+                      (skip connection)
+    """
+
+    def __init__(self, dim: int):
+        """
+        Initialize ResidualBlock.
+
+        Args:
+            dim: Hidden dimension (input and output are the same size)
+        """
+        super().__init__()
+        self.layer_norm = nn.LayerNorm(dim)
+        self.linear1 = nn.Linear(dim, dim)
+        self.linear2 = nn.Linear(dim, dim)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Forward pass with skip connection."""
+        residual = x
+        x = self.layer_norm(x)
+        x = torch.relu(self.linear1(x))
+        x = self.linear2(x)
+        return x + residual
+
+
 class AzulNetwork(nn.Module):
     """
     Actor-Critic neural network for Azul.
 
     Architecture:
         - Separate encoders for each observation component
-        - Shared trunk (256-dim, 2 layers)
+        - Shared trunk with residual blocks (384-dim, 4 blocks)
         - Policy head (outputs 300 action logits)
         - Value head (outputs scalar state value)
 
-    Target: ~320K parameters
+    Default: ~850K parameters
     """
 
     def __init__(
         self,
         factories_dim: int = 64,
         center_dim: int = 32,
-        hero_dim: int = 128,
+        hero_dim: int = 192,
         opponents_dim: int = 96,
         metadata_dim: int = 16,
-        trunk_dim: int = 256,
+        trunk_dim: int = 384,
+        num_residual_blocks: int = 4,
+        value_head_dim: int = 256,
         max_actions: int = 300,
         max_opponents: int = 3,
     ):
@@ -40,6 +73,8 @@ class AzulNetwork(nn.Module):
             opponents_dim: Output dimension for opponents encoder
             metadata_dim: Output dimension for metadata encoder
             trunk_dim: Hidden dimension for shared trunk
+            num_residual_blocks: Number of residual blocks in trunk
+            value_head_dim: Hidden dimension for value head
             max_actions: Maximum number of actions (300 for 4-player)
             max_opponents: Maximum number of opponents (3 for 4-player)
         """
@@ -51,6 +86,8 @@ class AzulNetwork(nn.Module):
         self.opponents_dim = opponents_dim
         self.metadata_dim = metadata_dim
         self.trunk_dim = trunk_dim
+        self.num_residual_blocks = num_residual_blocks
+        self.value_head_dim = value_head_dim
         self.max_actions = max_actions
         self.max_opponents = max_opponents
 
@@ -61,23 +98,30 @@ class AzulNetwork(nn.Module):
         self._build_opponents_encoder()
         self._build_metadata_encoder()
 
-        # Shared trunk
+        # Shared trunk with residual blocks
         combined_dim = (
             factories_dim + center_dim + hero_dim + opponents_dim + metadata_dim
         )
-        self.trunk = nn.Sequential(
+        # Initial projection to trunk dimension
+        self.trunk_input = nn.Sequential(
             nn.Linear(combined_dim, trunk_dim),
             nn.ReLU(),
-            nn.Linear(trunk_dim, trunk_dim),
-            nn.ReLU(),
         )
+        # Stack of residual blocks
+        self.trunk_blocks = nn.Sequential(
+            *[ResidualBlock(trunk_dim) for _ in range(num_residual_blocks)]
+        )
+        # Final layer norm before heads
+        self.trunk_output = nn.LayerNorm(trunk_dim)
 
         # Policy head (actor)
         self.policy_head = nn.Linear(trunk_dim, max_actions)
 
         # Value head (critic)
         self.value_head = nn.Sequential(
-            nn.Linear(trunk_dim, 128), nn.ReLU(), nn.Linear(128, 1)
+            nn.Linear(trunk_dim, value_head_dim),
+            nn.ReLU(),
+            nn.Linear(value_head_dim, 1),
         )
 
         # Initialize weights
@@ -211,8 +255,10 @@ class AzulNetwork(nn.Module):
             dim=1,
         )
 
-        # Shared trunk
-        trunk_out = self.trunk(combined)
+        # Shared trunk with residual blocks
+        trunk_out = self.trunk_input(combined)
+        trunk_out = self.trunk_blocks(trunk_out)
+        trunk_out = self.trunk_output(trunk_out)
 
         # Policy and value heads
         action_logits = self.policy_head(trunk_out)
