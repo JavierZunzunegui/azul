@@ -32,6 +32,7 @@ WITH human_vs_ai_games AS (
 SELECT
     mc.checkpoint_path AS checkpoint,
     mc.iteration,
+    hvag.human_idx AS human_pos,
     COUNT(*) AS total_games,
     SUM(CASE WHEN instr(hvag.winners, CAST(hvag.ai_idx AS TEXT)) > 0 THEN 1 ELSE 0 END) AS ai_wins,
     SUM(CASE WHEN instr(hvag.winners, CAST(hvag.human_idx AS TEXT)) > 0 THEN 1 ELSE 0 END) AS human_wins,
@@ -42,6 +43,6 @@ SELECT
 FROM human_vs_ai_games hvag
 JOIN game_player_checkpoints gpc ON hvag.game_id = gpc.game_id AND gpc.player_id = hvag.ai_idx
 JOIN model_checkpoints mc ON gpc.checkpoint_id = mc.checkpoint_id
-GROUP BY mc.checkpoint_id
-ORDER BY mc.iteration;
+GROUP BY mc.checkpoint_id, hvag.human_idx
+ORDER BY mc.iteration, hvag.human_idx;
 EOF
