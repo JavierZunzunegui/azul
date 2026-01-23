@@ -49,6 +49,11 @@ def main() -> None:
         metavar="SECS",
         help="Delay between AI moves in seconds (default: 0.5)",
     )
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="Record game to database for training data",
+    )
 
     args = parser.parse_args()
 
@@ -70,6 +75,7 @@ def main() -> None:
         human_players=human_players,
         checkpoint_path=args.checkpoint,
         ai_delay=args.ai_delay,
+        record=args.record,
     )
     app.run()
 

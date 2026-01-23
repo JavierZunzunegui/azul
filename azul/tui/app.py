@@ -16,6 +16,7 @@ from azul.agents.base_agent import BaseAgent
 from azul.agents.random_agent import RandomAgent
 from azul.agents.neural_agent import NeuralAgent
 from azul.models.shared_network import AzulNetwork
+from azul.utils.game_recorder import GameRecorder
 from azul.tui.widgets import (
     FactoriesWidget,
     PlayerBoardWidget,
@@ -42,12 +43,20 @@ class AzulTUIApp(App):
     human_players: set[int]
     checkpoint_path: str | None
     ai_delay: float
+    record: bool
 
     # Game state
     game_state: GameState | None
     agents: list[BaseAgent]
     legal_actions: list[Action]
     neural_network: AzulNetwork | None
+
+    # Recording state
+    recorder: GameRecorder | None
+    game_id: int | None
+    turn_count: int
+    previous_round: int
+    checkpoint_id: int | None
 
     # Widget references
     factories_widget: FactoriesWidget | None
@@ -62,6 +71,7 @@ class AzulTUIApp(App):
         human_players: set[int] | None = None,
         checkpoint_path: str | None = None,
         ai_delay: float = 0.5,
+        record: bool = False,
     ) -> None:
         """
         Initialize the TUI application.
@@ -72,6 +82,7 @@ class AzulTUIApp(App):
             human_players: Set of player IDs controlled by humans
             checkpoint_path: Path to neural network checkpoint for AI
             ai_delay: Delay between AI moves in seconds
+            record: Whether to record the game to database
         """
         super().__init__()
         self.num_players = num_players
@@ -79,11 +90,19 @@ class AzulTUIApp(App):
         self.human_players = human_players or {0}
         self.checkpoint_path = checkpoint_path
         self.ai_delay = ai_delay
+        self.record = record
 
         self.game_state = None
         self.agents = []
         self.legal_actions = []
         self.neural_network = None
+
+        # Recording state
+        self.recorder = None
+        self.game_id = None
+        self.turn_count = 0
+        self.previous_round = 0
+        self.checkpoint_id = None
 
         self.factories_widget = None
         self.player_board_widgets = []
@@ -127,6 +146,10 @@ class AzulTUIApp(App):
 
     def on_mount(self) -> None:
         """Initialize game on mount."""
+        # Initialize recorder if recording is enabled
+        if self.record:
+            self.recorder = GameRecorder()
+
         self._load_neural_network()
         self._start_new_game()
         self._update_display()
@@ -145,9 +168,19 @@ class AzulTUIApp(App):
                 self.neural_network.load_state_dict(checkpoint["network_state_dict"])
                 self.neural_network.eval()
 
+                # Set up checkpoint tracking for recording
+                if self.record and self.recorder is not None:
+                    iteration = checkpoint.get("iteration", 0)
+                    checksum = GameRecorder.compute_checksum(self.checkpoint_path)
+                    self.checkpoint_id = self.recorder.get_or_create_checkpoint(
+                        iteration, self.checkpoint_path, checksum
+                    )
+
     def _start_new_game(self) -> None:
         """Initialize game state and agents."""
         self.game_state = GameState(self.num_players, seed=self.seed)
+        self.turn_count = 0
+        self.previous_round = 0
 
         # Create agents
         self.agents = []
@@ -162,6 +195,21 @@ class AzulTUIApp(App):
             else:
                 seed = (self.seed + i) if self.seed else None
                 self.agents.append(RandomAgent(i, seed=seed))
+
+        # Start recording if enabled
+        if self.recorder is not None:
+            agent_types = [agent.agent_type for agent in self.agents]
+            self.game_id = self.recorder.start_game(
+                self.num_players, self.seed, agents_type=agent_types
+            )
+
+            # Record checkpoint for neural network players
+            if self.checkpoint_id is not None:
+                for i in range(self.num_players):
+                    if i not in self.human_players and self.neural_network is not None:
+                        self.recorder.record_player_checkpoint(
+                            self.game_id, i, self.checkpoint_id
+                        )
 
     def _update_display(self) -> None:
         """Refresh all widgets with current game state."""
@@ -235,14 +283,41 @@ class AzulTUIApp(App):
             return
 
         action = agent.select_action(self.game_state, legal_actions)
-        self._apply_action(action)
+        self._apply_action(action, legal_actions)
 
-    def _apply_action(self, action: Action) -> None:
+    def _apply_action(self, action: Action, legal_actions: list[Action] | None = None) -> None:
         """Apply action and advance game state."""
         if self.game_state is None:
             return
 
+        # Record round setup if round changed
+        if self.recorder is not None and self.game_id is not None:
+            if self.game_state.round_number != self.previous_round:
+                self.recorder.record_round_setup(
+                    game_id=self.game_id,
+                    round_number=self.game_state.round_number,
+                    factories=self.game_state.factories,
+                )
+                self.previous_round = self.game_state.round_number
+
+            # Record the turn
+            current_player = self.game_state.current_player
+            agent = self.agents[current_player]
+            if legal_actions is None:
+                legal_actions = self.game_state.get_legal_actions()
+            self.recorder.record_turn(
+                game_id=self.game_id,
+                turn_number=self.turn_count,
+                round_number=self.game_state.round_number,
+                player_id=current_player,
+                agent_type=agent.agent_type,
+                action=action,
+                legal_actions=legal_actions,
+                num_factories=self.game_state.num_factories,
+            )
+
         self.game_state.apply_action(action)
+        self.turn_count += 1
         self._update_display()
         self._check_ai_turn()
 
@@ -254,12 +329,27 @@ class AzulTUIApp(App):
         winners = self.game_state.get_winners()
         scores = [board.score for board in self.game_state.player_boards]
 
+        # Finalize recording
+        if self.recorder is not None and self.game_id is not None:
+            self.recorder.end_game(
+                game_id=self.game_id,
+                num_turns=self.turn_count,
+                num_rounds=self.game_state.round_number,
+                winners=winners,
+                final_scores=scores,
+            )
+
         if self.status_bar:
             self.status_bar.show_game_over(winners, scores)
 
         # Disable action list
         if self.action_list:
             self.action_list.set_enabled(False)
+
+    def on_unmount(self) -> None:
+        """Clean up when app is closed."""
+        if self.recorder is not None:
+            self.recorder.close()
 
     # Key bindings
 
@@ -284,7 +374,7 @@ class AzulTUIApp(App):
 
         action = self.action_list.get_selected_action()
         if action:
-            self._apply_action(action)
+            self._apply_action(action, self.legal_actions)
 
 
 class _DummyHumanAgent(BaseAgent):
