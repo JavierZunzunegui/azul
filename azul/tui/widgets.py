@@ -26,6 +26,7 @@ from azul.tui.colors import (
 if TYPE_CHECKING:
     from azul.game.state import GameState
     from azul.game.player_board import PlayerBoard
+    from azul.game.constants import TileColor
 
 
 class FactoriesWidget(Static):
@@ -143,6 +144,9 @@ class ActionItem(Static):
     action: Action
     index: int
     tile_count: int
+    prefix_text: str
+    prefix_width: int
+    is_continuation: bool
     _selected: bool
 
     def __init__(
@@ -150,12 +154,18 @@ class ActionItem(Static):
         action: Action,
         index: int,
         tile_count: int,
+        prefix_text: str,
+        prefix_width: int,
+        is_continuation: bool = False,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.action = action
         self.index = index
         self.tile_count = tile_count
+        self.prefix_text = prefix_text
+        self.prefix_width = prefix_width
+        self.is_continuation = is_continuation
         self._selected = False
 
     def set_selected(self, selected: bool) -> None:
@@ -170,20 +180,19 @@ class ActionItem(Static):
 
     def render(self) -> Text:
         """Render the action item."""
-        # Format action
-        color = self.action.tile_color
-        source = (
-            f"Factory {self.action.source_id}"
-            if self.action.source_type == "factory"
-            else "Center"
-        )
         target = (
-            f"Line {self.action.target_pattern_line}"
+            f"line {self.action.target_pattern_line}"
             if self.action.target_pattern_line >= 0
-            else "Floor"
+            else "floor"
         )
 
-        text = f"{tile_markup(color)}({self.tile_count}) from {source} -> {target}"
+        if self.is_continuation:
+            # Continuation line: pad to align with previous target
+            padding = " " * self.prefix_width
+            text = f"{padding}{target}"
+        else:
+            # First line in group: show full text
+            text = f"{self.prefix_text}{target}"
 
         if self._selected:
             return Text.from_markup(f"[reverse] > {text} [/]")
@@ -231,7 +240,9 @@ class ActionListWidget(ScrollableContainer):
             self.mount(Static("[dim]No actions available[/]"))
             return
 
-        # Group actions by source and color
+        # Track previous action to detect groups
+        prev_key: tuple[str, int, TileColor] | None = None
+
         for i, action in enumerate(actions):
             # Calculate tile count
             if action.source_type == "factory":
@@ -239,9 +250,26 @@ class ActionListWidget(ScrollableContainer):
             else:
                 tile_count = game_state.center.count(action.tile_color)
 
-            item = ActionItem(action, i, tile_count)
+            # Group key: (source_type, source_id, color)
+            current_key = (action.source_type, action.source_id, action.tile_color)
+
+            # Build prefix text (used for first item and padding calculation)
+            source = (
+                f"factory {action.source_id}"
+                if action.source_type == "factory"
+                else "center"
+            )
+            prefix_text = f"Take {tile_markup(action.tile_color)}({tile_count}) from {source} to "
+            # Calculate visible width (tile displays as 1 char, markup doesn't count)
+            prefix_width = len(f"Take X({tile_count}) from {source} to ")
+
+            is_continuation = prev_key == current_key
+
+            item = ActionItem(action, i, tile_count, prefix_text, prefix_width, is_continuation)
             self.action_items.append(item)
             self.mount(item)
+
+            prev_key = current_key
 
         # Update selection
         self._update_selection()
