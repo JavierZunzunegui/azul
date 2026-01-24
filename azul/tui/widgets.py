@@ -229,21 +229,24 @@ class ActionListWidget(ScrollableContainer):
         game_state: GameState,
     ) -> None:
         """Update the list of available actions."""
-        self.actions = actions
+        # Sort actions by their index (option ID)
+        num_factories = game_state.num_factories
+        sorted_actions = sorted(actions, key=lambda a: a.to_index(num_factories))
+        self.actions = sorted_actions
         self.selected_index = 0
 
         # Remove old items
         self.remove_children()
         self.action_items = []
 
-        if not actions:
+        if not sorted_actions:
             self.mount(Static("[dim]No actions available[/]"))
             return
 
         # Track previous action to detect groups
         prev_key: tuple[str, int, TileColor] | None = None
 
-        for i, action in enumerate(actions):
+        for i, action in enumerate(sorted_actions):
             # Calculate tile count
             if action.source_type == "factory":
                 tile_count = game_state.factories[action.source_id].count(action.tile_color)
