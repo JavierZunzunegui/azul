@@ -60,6 +60,9 @@ class AzulTUIApp(App):
     previous_round: int
     checkpoint_id: int | None
 
+    # Score tracking for round-end logging
+    scores_before_action: list[int]
+
     # Widget references
     factories_widget: FactoriesWidget | None
     player_board_widgets: list[PlayerBoardWidget]
@@ -106,6 +109,9 @@ class AzulTUIApp(App):
         self.turn_count = 0
         self.previous_round = 0
         self.checkpoint_id = None
+
+        # Score tracking for round-end logging
+        self.scores_before_action = []
 
         self.factories_widget = None
         self.player_board_widgets = []
@@ -335,11 +341,22 @@ class AzulTUIApp(App):
         self._log_action(action)
 
         round_before = self.game_state.round_number
+        # Save scores before action (for round-end scoring display)
+        self.scores_before_action = [
+            board.score for board in self.game_state.player_boards
+        ]
         self.game_state.apply_action(action)
         self.turn_count += 1
 
-        # Log factory reset if round changed
-        if self.game_state.round_number != round_before:
+        # Log scoring if round ended (either new round started or game ended)
+        round_changed = self.game_state.round_number != round_before
+        game_over = self.game_state.phase == GamePhase.GAME_OVER
+        if round_changed or game_over:
+            self._log_round_scores(round_before)
+        if game_over:
+            self._log_winner()
+        # Only log new round header if game continues
+        if round_changed and not game_over:
             self._log_factory_reset()
 
         self._update_display()
@@ -370,6 +387,36 @@ class AzulTUIApp(App):
 
         msg = f"{player_label}: {tile_markup(action.tile_color)}({tile_count}) from {source} → {target}"
         self.game_log.add_message(msg)
+
+    def _log_round_scores(self, round_number: int) -> None:
+        """Log score changes at end of round."""
+        if self.game_state is None or self.game_log is None:
+            return
+
+        self.game_log.add_message("")
+        self.game_log.add_message(f"[dim]Scoring for round {round_number}:[/]")
+
+        for i, board in enumerate(self.game_state.player_boards):
+            score_before = self.scores_before_action[i] if i < len(self.scores_before_action) else 0
+            score_change = board.score - score_before
+            sign = "+" if score_change >= 0 else ""
+            is_human = i in self.human_players
+            player_label = "You" if is_human else f"P{i}"
+            self.game_log.add_message(
+                f"  {player_label}: {sign}{score_change} pts ({board.score})"
+            )
+
+    def _log_winner(self) -> None:
+        """Log the winner(s) at end of game."""
+        if self.game_state is None or self.game_log is None:
+            return
+
+        winners = self.game_state.get_winners()
+        if len(winners) == 1:
+            self.game_log.add_message(f"[bold]Winner: Player {winners[0]}[/]")
+        else:
+            winner_list = ", ".join(f"Player {w}" for w in winners)
+            self.game_log.add_message(f"[bold]Winners: {winner_list}[/]")
 
     def _log_factory_reset(self) -> None:
         """Log factory reset event."""
