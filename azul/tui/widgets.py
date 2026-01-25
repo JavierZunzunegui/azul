@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from rich.text import Text
@@ -50,7 +51,10 @@ class FactoriesWidget(Static):
         lines.append("[bold]Center[/]")
 
         if game_state.center:
-            center_tiles = " ".join(tile_markup(t) for t in game_state.center)
+            counts = Counter(game_state.center)
+            center_tiles = ", ".join(
+                f"{tile_markup(color)}({count})" for color, count in counts.items()
+            )
             lines.append(f"  {center_tiles}")
         else:
             lines.append("  [dim](empty)[/]")
