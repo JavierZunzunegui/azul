@@ -326,6 +326,39 @@ class ActionListWidget(ScrollableContainer):
             self.add_class("disabled")
 
 
+class GameLogWidget(ScrollableContainer):
+    """Scrollable log of game events."""
+
+    _messages: list[str]
+    _max_messages: int
+
+    def __init__(self, max_messages: int = 100, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._messages = []
+        self._max_messages = max_messages
+
+    def add_message(self, message: str) -> None:
+        """Add a message to the log."""
+        self._messages.append(message)
+        if len(self._messages) > self._max_messages:
+            self._messages = self._messages[-self._max_messages:]
+        self._refresh_display()
+
+    def _refresh_display(self) -> None:
+        """Refresh the log display."""
+        self.remove_children()
+        for msg in self._messages:
+            self.mount(Static(Text.from_markup(msg)))
+        # Scroll to bottom
+        if self._messages:
+            self.scroll_end(animate=False)
+
+    def clear(self) -> None:
+        """Clear all messages."""
+        self._messages = []
+        self._refresh_display()
+
+
 class StatusBarWidget(Static):
     """Status bar showing game information."""
 

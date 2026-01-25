@@ -21,8 +21,10 @@ from azul.tui.widgets import (
     FactoriesWidget,
     PlayerBoardWidget,
     ActionListWidget,
+    GameLogWidget,
     StatusBarWidget,
 )
+from azul.tui.colors import tile_markup
 
 
 class AzulTUIApp(App):
@@ -62,6 +64,7 @@ class AzulTUIApp(App):
     factories_widget: FactoriesWidget | None
     player_board_widgets: list[PlayerBoardWidget]
     action_list: ActionListWidget | None
+    game_log: GameLogWidget | None
     status_bar: StatusBarWidget | None
 
     def __init__(
@@ -107,6 +110,7 @@ class AzulTUIApp(App):
         self.factories_widget = None
         self.player_board_widgets = []
         self.action_list = None
+        self.game_log = None
         self.status_bar = None
 
     def compose(self) -> ComposeResult:
@@ -127,6 +131,9 @@ class AzulTUIApp(App):
         # Action list
         self.action_list = ActionListWidget(id="actions")
 
+        # Game log
+        self.game_log = GameLogWidget(id="game-log")
+
         # Status bar
         self.status_bar = StatusBarWidget(id="status")
 
@@ -136,7 +143,11 @@ class AzulTUIApp(App):
             Vertical(*self.player_board_widgets, id="player-boards"),
             id="main-content",
         )
-        yield self.action_list
+        yield Horizontal(
+            self.action_list,
+            self.game_log,
+            id="bottom-panel",
+        )
         yield self.status_bar
         yield Static(
             "[dim][↑↓] Navigate  [Enter] Select  [q] Quit[/]",
@@ -210,6 +221,10 @@ class AzulTUIApp(App):
                         self.recorder.record_player_checkpoint(
                             self.game_id, i, self.checkpoint_id
                         )
+
+        # Log initial round
+        if self.game_log is not None:
+            self.game_log.add_message(f"[bold]── Round {self.game_state.round_number} ──[/]")
 
     def _update_display(self) -> None:
         """Refresh all widgets with current game state."""
@@ -316,10 +331,53 @@ class AzulTUIApp(App):
                 num_factories=self.game_state.num_factories,
             )
 
+        # Log the action before applying
+        self._log_action(action)
+
+        round_before = self.game_state.round_number
         self.game_state.apply_action(action)
         self.turn_count += 1
+
+        # Log factory reset if round changed
+        if self.game_state.round_number != round_before:
+            self._log_factory_reset()
+
         self._update_display()
         self._check_ai_turn()
+
+    def _log_action(self, action: Action) -> None:
+        """Log an action to the game log."""
+        if self.game_state is None or self.game_log is None:
+            return
+
+        # Calculate tile count
+        if action.source_type == "factory":
+            tile_count = self.game_state.factories[action.source_id].count(action.tile_color)
+            source = f"factory {action.source_id}"
+        else:
+            tile_count = self.game_state.center.count(action.tile_color)
+            source = "center"
+
+        target = (
+            f"line {action.target_pattern_line}"
+            if action.target_pattern_line >= 0
+            else "floor"
+        )
+
+        player = self.game_state.current_player
+        is_human = player in self.human_players
+        player_label = "You" if is_human else f"P{player}"
+
+        msg = f"{player_label}: {tile_markup(action.tile_color)}({tile_count}) from {source} → {target}"
+        self.game_log.add_message(msg)
+
+    def _log_factory_reset(self) -> None:
+        """Log factory reset event."""
+        if self.game_state is None or self.game_log is None:
+            return
+
+        self.game_log.add_message("")
+        self.game_log.add_message(f"[bold]── Round {self.game_state.round_number} ──[/]")
 
     def _handle_game_over(self) -> None:
         """Display game over screen."""

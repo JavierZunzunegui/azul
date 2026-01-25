@@ -35,15 +35,27 @@ Screen {
     border-right: none;
 }
 
+/* Bottom panel with action list and game log */
+#bottom-panel {
+    height: 12;
+}
+
 /* Action list */
 #actions {
-    height: 12;
+    width: 45;
     border: solid cyan;
     padding: 0 1;
 }
 
 #actions.disabled {
     opacity: 0.5;
+}
+
+/* Game log */
+#game-log {
+    width: 1fr;
+    border: solid magenta;
+    padding: 0 1;
 }
 
 ActionItem {
