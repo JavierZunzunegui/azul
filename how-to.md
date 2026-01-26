@@ -380,6 +380,15 @@ python scripts/play_game.py --checkpoint checkpoints/checkpoint_000100.pt
 
 # Run multiple games for statistics
 python scripts/play_game.py --checkpoint checkpoints/checkpoint_000100.pt --games 100 --quiet
+
+# Use deterministic action selection (always pick best action)
+python scripts/play_game.py --checkpoint checkpoints/checkpoint_000100.pt --temperature 0
+
+# Use higher temperature for more random play
+python scripts/play_game.py --checkpoint checkpoints/checkpoint_000100.pt --temperature 2.0
 ```
 
-The AI uses deterministic action selection (always picks highest-probability action).
+The AI uses temperature-controlled action selection:
+- `--temperature 0` = deterministic (argmax, always picks highest probability action)
+- `--temperature 1.0` = standard stochastic sampling (default)
+- `--temperature >1` = more random/exploratory play

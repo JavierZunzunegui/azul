@@ -54,6 +54,12 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Device (cpu/cuda), auto-detect if not specified",
     )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=0.0,
+        help="Temperature for action selection. 0 = deterministic (default), >0 = stochastic",
+    )
 
     args = parser.parse_args()
 
@@ -140,6 +146,7 @@ def play_matchup(
     episodes: int,
     base_seed: int,
     device: str,
+    temperature: float = 0.0,
 ) -> MatchResult:
     """
     Play multiple games between two networks.
@@ -150,6 +157,7 @@ def play_matchup(
         episodes: Number of games to play
         base_seed: Base seed for reproducibility
         device: Device for agents
+        temperature: Temperature for action selection (0 = deterministic)
 
     Returns:
         MatchResult with win/draw counts
@@ -160,10 +168,10 @@ def play_matchup(
 
     for ep in range(episodes):
         agent_p0 = NeuralAgent(
-            player_id=0, network=network_p0, device=device, deterministic=True
+            player_id=0, network=network_p0, device=device, temperature=temperature
         )
         agent_p1 = NeuralAgent(
-            player_id=1, network=network_p1, device=device, deterministic=True
+            player_id=1, network=network_p1, device=device, temperature=temperature
         )
 
         seed = base_seed + ep
@@ -185,6 +193,7 @@ def run_tournament(
     episodes: int,
     base_seed: int,
     device: str,
+    temperature: float = 0.0,
 ) -> list[list[MatchResult]]:
     """
     Run full round-robin tournament.
@@ -195,6 +204,7 @@ def run_tournament(
         episodes: Episodes per matchup
         base_seed: Base seed
         device: Device for agents
+        temperature: Temperature for action selection (0 = deterministic)
 
     Returns:
         2D list where results[i][j] is network[i] as P0 vs network[j] as P1
@@ -212,7 +222,7 @@ def run_tournament(
                 flush=True,
             )
 
-            result = play_matchup(networks[i], networks[j], episodes, matchup_seed, device)
+            result = play_matchup(networks[i], networks[j], episodes, matchup_seed, device, temperature)
             results[i][j] = result
 
             win_rate = result.wins_p0 / result.total
@@ -302,7 +312,7 @@ def main() -> None:
 
     # Run tournament
     print("Running tournament...")
-    results = run_tournament(networks, iterations, args.episodes, args.seed, device)
+    results = run_tournament(networks, iterations, args.episodes, args.seed, device, args.temperature)
 
     print()
     print("=" * 60)

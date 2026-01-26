@@ -176,7 +176,7 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 - Extends BaseAgent interface
 - Observation → tensor conversion with batch handling
 - Legal action masking (always 300 logits, masks by game state)
-- Stochastic and deterministic action selection modes
+- Temperature-controlled action selection (0=deterministic argmax, >0=stochastic sampling)
 - Training interface: `select_action_with_values()` returns (action, logits, value)
 - Gradient tracking enabled for PPO/A3C training
 
@@ -206,7 +206,7 @@ Legend: ✅ = implemented, ❌ = not yet implemented
 - Yields minibatches with observations, actions, log_probs, advantages, returns
 
 **Evaluator** (`azul/training/evaluator.py`) ✅
-- Deterministic evaluation (argmax) for reproducibility
+- Temperature-controlled evaluation (0=deterministic, >0=stochastic)
 - Evaluates vs RandomOpponent (baseline competence test)
 - Evaluates vs self-play (all players use same network)
 - Metrics: win_rate, mean_reward, mean_score, episode_length

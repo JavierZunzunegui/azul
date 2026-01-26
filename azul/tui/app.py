@@ -78,6 +78,7 @@ class AzulTUIApp(App):
         checkpoint_path: str | None = None,
         ai_delay: float = 0.5,
         record: bool = False,
+        temperature: float = 1.0,
     ) -> None:
         """
         Initialize the TUI application.
@@ -89,6 +90,8 @@ class AzulTUIApp(App):
             checkpoint_path: Path to neural network checkpoint for AI
             ai_delay: Delay between AI moves in seconds
             record: Whether to record the game to database
+            temperature: Temperature for neural network action selection.
+                        0 = deterministic (argmax), >0 = stochastic sampling.
         """
         super().__init__()
         self.num_players = num_players
@@ -97,6 +100,7 @@ class AzulTUIApp(App):
         self.checkpoint_path = checkpoint_path
         self.ai_delay = ai_delay
         self.record = record
+        self.temperature = temperature
 
         self.game_state = None
         self.agents = []
@@ -207,7 +211,7 @@ class AzulTUIApp(App):
                 self.agents.append(_DummyHumanAgent(i))
             elif self.neural_network is not None:
                 self.agents.append(
-                    NeuralAgent(i, self.neural_network, deterministic=True)
+                    NeuralAgent(i, self.neural_network, temperature=self.temperature)
                 )
             else:
                 seed = (self.seed + i) if self.seed else None

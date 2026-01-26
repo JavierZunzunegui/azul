@@ -123,7 +123,7 @@ opponent_update_freq = 100      # Update opponent every N iters
 - `evaluate(network, num_episodes=20)`: Run evaluation, return metrics
   - Evaluates vs RandomOpponent
   - Evaluates vs self (all players use same network)
-  - Uses deterministic action selection (argmax)
+  - Temperature-controlled action selection (default: deterministic)
 - `_evaluate_vs_opponent(network, opponent, num_episodes, name)`:
   - Returns: win_rate, mean_reward, mean_score
   - Metrics keys: `eval/win_rate_vs_{name}`, `eval/mean_reward_vs_{name}`, etc.
@@ -169,7 +169,7 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 3. **Evaluator**
    - Implement evaluation vs RandomOpponent
    - Implement self-play evaluation
-   - Ensure deterministic behavior
+   - Temperature-controlled action selection (0=deterministic, >0=stochastic)
    - Test evaluation metrics
 
 4. **PPOTrainer**
