@@ -6,7 +6,21 @@ from typing import List
 from azul.game.state import GameState
 from azul.game.action import Action
 from azul.game.constants import GamePhase, FACTORIES_BY_PLAYER_COUNT
+from azul.game.tile import TileColor
 from azul.utils.game_recorder import GameRecorder
+
+_CHAR_TO_TILE = {
+    "B": TileColor.BLUE,
+    "Y": TileColor.YELLOW,
+    "R": TileColor.RED,
+    "K": TileColor.BLACK,
+    "W": TileColor.WHITE,
+}
+
+
+def _parse_factory(factory_str: str) -> list[TileColor]:
+    """Parse a factory string like 'BRKW' into a list of TileColor."""
+    return [_CHAR_TO_TILE[ch] for ch in factory_str]
 
 
 @dataclass
@@ -92,8 +106,11 @@ class GameReplayer:
             for rs in game_data.get("round_setups", [])
         }
 
-        # Validate initial factory setup (round 1)
-        self._validate_factory_setup(state, round_setups, 1, result, verbose)
+        # Apply or validate initial factory setup (round 1)
+        if seed is None:
+            self._apply_factory_setup(state, round_setups, 1, verbose)
+        else:
+            self._validate_factory_setup(state, round_setups, 1, result, verbose)
 
         # Track current round for detecting round transitions
         current_round = state.round_number
@@ -132,9 +149,14 @@ class GameReplayer:
                 current_round = state.round_number
                 result.rounds_replayed += 1
                 if state.phase == GamePhase.FACTORY_OFFER:
-                    self._validate_factory_setup(
-                        state, round_setups, current_round, result, verbose
-                    )
+                    if seed is None:
+                        self._apply_factory_setup(
+                            state, round_setups, current_round, verbose
+                        )
+                    else:
+                        self._validate_factory_setup(
+                            state, round_setups, current_round, result, verbose
+                        )
 
         # Validate final scores
         self._validate_final_scores(state, game_data, result, verbose)
@@ -146,6 +168,26 @@ class GameReplayer:
         result.success = len(result.errors) == 0
 
         return result
+
+    def _apply_factory_setup(
+        self,
+        state: GameState,
+        round_setups: dict,
+        round_number: int,
+        verbose: bool,
+    ) -> None:
+        """Override state factories with recorded setup (for seedless games)."""
+        if round_number not in round_setups:
+            if verbose:
+                print(f"  No recorded factory setup for round {round_number}")
+            return
+
+        recorded_factories = round_setups[round_number]
+        for i, factory_str in enumerate(recorded_factories):
+            state.factories[i] = _parse_factory(factory_str)
+
+        if verbose:
+            print(f"  Applied recorded factory setup for round {round_number}")
 
     def _validate_factory_setup(
         self,
@@ -237,7 +279,12 @@ class GameReplayer:
     ) -> None:
         """Validate final scores match recorded values."""
         actual_scores = [board.score for board in state.player_boards]
-        recorded_scores = game_data.get("final_scores", [])
+        recorded_scores = game_data.get("final_scores") or []
+
+        if not recorded_scores:
+            if verbose:
+                print("Skipping final scores validation (no recorded scores)")
+            return
 
         result.final_scores_match = actual_scores == recorded_scores
 
@@ -268,7 +315,12 @@ class GameReplayer:
     ) -> None:
         """Validate winners match recorded values."""
         actual_winners = state.get_winners()
-        recorded_winners = game_data.get("winners", [])
+        recorded_winners = game_data.get("winners") or []
+
+        if not recorded_winners:
+            if verbose:
+                print("Skipping winners validation (no recorded winners)")
+            return
 
         result.final_winners_match = sorted(actual_winners) == sorted(recorded_winners)
 
