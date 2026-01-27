@@ -67,6 +67,9 @@ class GameState:
         self.starting_player_next_round = 0
         self.starting_player_available = True  # Marker available in center
 
+        # Floor lines as they were before wall tiling cleared them (for display)
+        self.floor_lines_before_clearing: List[List[TileColor]] = [[] for _ in range(num_players)]
+
         # Initialize first round
         self._setup_round()
 
@@ -253,6 +256,10 @@ class GameState:
 
     def _execute_wall_tiling_phase(self) -> None:
         """Execute wall tiling phase for all players."""
+        # Snapshot floor lines before clearing (for TUI scoring display)
+        self.floor_lines_before_clearing = [
+            list(board.floor_line) for board in self.player_boards
+        ]
         for player_idx, board in enumerate(self.player_boards):
             # Process pattern lines
             for line_idx in range(5):

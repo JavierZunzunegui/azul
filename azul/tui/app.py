@@ -423,8 +423,9 @@ class AzulTUIApp(App):
 
             # Compute per-tile placement points by replaying wall tiling
             tile_points = self._compute_tile_points(snapshot)
-            # Floor penalty
-            floor_len = len(snapshot["floor_line"])
+            # Floor penalty (use game engine's snapshot taken just before clearing)
+            floor_line = self.game_state.floor_lines_before_clearing[i]
+            floor_len = len(floor_line)
             penalty = sum(abs(FLOOR_PENALTIES[j]) for j in range(min(floor_len, len(FLOOR_PENALTIES))))
 
             # Build the message
