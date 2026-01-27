@@ -18,7 +18,7 @@ The choice of Azul in particular is quite arbitrary, though some requirements we
 1) The game is fully vibe-coded with Claude Code:
     - `Co-authored-by: Claude <noreply@anthropic.com>` added to almost every commit, produced by Claude Code
     - much of the code (particularly `/tests` and auxiliary `/scripts` has not even been read, it was just ran and it seemed to be OK)
-    - playable with `scripts/play_tui.md` (requires the model in place, see note below)
+    - playable with `scripts/play_tui.md`
 2) The AI for the 2-player game:
     - trained via `scripts/train_local.py`:
       - Self-play PPO, ~1.6M parameter network across 22 linear layers
@@ -29,7 +29,7 @@ The choice of Azul in particular is quite arbitrary, though some requirements we
       - Overall, player 0 appears to have a small advantage over player 1 (~52% win rate of model vs itself)
       - The network is small, forward propagation during game time is near instantaneous
 
-*NOTE: because the model is several MB, I have not added to the primary branch. Checkout branch `CHECKPOINT_20260127_800pt` to get the model. It also has my history of games against it in `data/games.db` (sqlite).*
+*NOTE: the model is in `checkpoints/checkpoint_000800.pt`. It is several MB. My history of games against it is also saved in `data/games.db` (sqlite).*
 
 ## Quick Links
 

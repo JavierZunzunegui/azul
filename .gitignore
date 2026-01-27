@@ -42,12 +42,14 @@ ENV/
 htmlcov/
 
 # Project specific
-checkpoints/
+checkpoints/*
 logs/
-data/
+data/*
 *.pth
 *.pt
 runs/
+!checkpoints/checkpoint_000800.pt
+!data/games.db
 
 # MacOS
 .DS_Store
