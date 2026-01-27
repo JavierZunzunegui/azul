@@ -54,6 +54,14 @@ def main() -> None:
         action="store_true",
         help="Record game to database for training data",
     )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=1.0,
+        metavar="TEMP",
+        help="Temperature for neural network action selection. "
+             "0 = deterministic (argmax), >0 = stochastic sampling (default: 1.0)",
+    )
 
     args = parser.parse_args()
 
@@ -76,6 +84,7 @@ def main() -> None:
         checkpoint_path=args.checkpoint,
         ai_delay=args.ai_delay,
         record=args.record,
+        temperature=args.temperature,
     )
     app.run()
 

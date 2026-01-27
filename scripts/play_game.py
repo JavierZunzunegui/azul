@@ -28,6 +28,7 @@ def play_game(
     recorder: GameRecorder | None = None,
     neural_network: AzulNetwork | None = None,
     player_checkpoint_ids: dict[int, int] | None = None,
+    temperature: float = 1.0,
 ):
     """
     Play a game of Azul.
@@ -40,6 +41,8 @@ def play_game(
         recorder: Optional GameRecorder for recording games
         neural_network: Optional trained network for AI players
         player_checkpoint_ids: Map of player_id to checkpoint_id for neural network players
+        temperature: Temperature for neural network action selection.
+                    0 = deterministic (argmax), >0 = stochastic sampling.
 
     Returns:
         Tuple of (winners, final_scores)
@@ -53,7 +56,7 @@ def play_game(
         if human_player is not None and i == human_player:
             agents.append(HumanAgent(i))
         elif neural_network is not None:
-            agents.append(NeuralAgent(i, neural_network, deterministic=True))
+            agents.append(NeuralAgent(i, neural_network, temperature=temperature))
         else:
             agents.append(RandomAgent(i, seed=seed + i if seed else None))
 
@@ -232,6 +235,14 @@ def main() -> None:
         metavar="PATH",
         help="Path to checkpoint file for neural network AI"
     )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=1.0,
+        metavar="TEMP",
+        help="Temperature for neural network action selection. "
+             "0 = deterministic (argmax), >0 = stochastic sampling (default: 1.0)"
+    )
 
     args = parser.parse_args()
 
@@ -276,7 +287,7 @@ def main() -> None:
 
     try:
         if args.games == 1:
-            play_game(args.players, args.seed, not args.quiet, args.human, recorder, neural_network, player_checkpoint_ids)
+            play_game(args.players, args.seed, not args.quiet, args.human, recorder, neural_network, player_checkpoint_ids, args.temperature)
             if recorder is not None:
                 print(f"\nGame recorded to database ({recorder.get_game_count()} total games)")
         else:
@@ -290,7 +301,8 @@ def main() -> None:
                 winners, scores = play_game(
                     args.players, seed, verbose=False, human_player=args.human,
                     recorder=recorder, neural_network=neural_network,
-                    player_checkpoint_ids=player_checkpoint_ids
+                    player_checkpoint_ids=player_checkpoint_ids,
+                    temperature=args.temperature
                 )
 
                 for winner in winners:

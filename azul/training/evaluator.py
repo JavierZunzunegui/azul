@@ -4,6 +4,7 @@ from typing import Dict
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from azul.env.azul_env import AzulEnv
 from azul.env.observation import ObservationBuilder, observation_to_tensors
@@ -16,10 +17,17 @@ class Evaluator:
     """
     Evaluate agent performance against baselines.
 
-    Uses deterministic action selection (argmax) for reproducible evaluation.
+    Supports both deterministic (argmax) and stochastic (sampling) action
+    selection controlled by a temperature parameter.
     """
 
-    def __init__(self, num_players: int = 2, device: str = "cpu", seed: int = 42):
+    def __init__(
+        self,
+        num_players: int = 2,
+        device: str = "cpu",
+        seed: int = 42,
+        temperature: float = 0.0,
+    ):
         """
         Initialize evaluator.
 
@@ -27,10 +35,13 @@ class Evaluator:
             num_players: Number of players in game
             device: Device for tensor operations
             seed: Random seed for reproducibility
+            temperature: Temperature for action selection. 0 = deterministic (argmax),
+                        >0 = stochastic sampling with softmax(logits/temperature).
         """
         self.num_players = num_players
         self.device = device
         self.seed = seed
+        self.temperature = temperature
         self.num_factories = FACTORIES_BY_PLAYER_COUNT[num_players]
         self.obs_builder = ObservationBuilder()
 
@@ -121,7 +132,7 @@ class Evaluator:
                 done = False
 
                 while not done:
-                    # Get action deterministically (argmax)
+                    # Get action based on temperature
                     legal_mask = info["legal_actions"]
                     legal_mask_padded = self._pad_legal_mask(legal_mask)
                     obs_tensors = observation_to_tensors(obs, self.device)
@@ -136,8 +147,12 @@ class Evaluator:
                         )
                         logits[~legal_mask_tensor] = -float("inf")
 
-                        # Select best action (deterministic)
-                        action = int(logits.argmax().item())
+                        # Select action based on temperature
+                        if self.temperature == 0:
+                            action = int(logits.argmax().item())
+                        else:
+                            probs = F.softmax(logits / self.temperature, dim=-1)
+                            action = int(torch.multinomial(probs, 1).item())
 
                     obs, reward, terminated, truncated, info = env.step(action)
                     episode_reward += reward
@@ -187,7 +202,7 @@ class Evaluator:
         Returns:
             Dict with aggregate and per-position metrics for self-play
         """
-        # Create deterministic policy for self-play opponent
+        # Create policy function for self-play opponent
         def self_play_policy_fn(state, legal_mask, player_idx):
             obs = self.obs_builder.build(state, hero_player=player_idx)
             obs_tensors = observation_to_tensors(obs, self.device)
@@ -203,8 +218,12 @@ class Evaluator:
                 legal_mask_tensor = torch.from_numpy(legal_mask_padded).to(self.device)
                 logits[~legal_mask_tensor] = -float("inf")
 
-                # Deterministic selection
-                action_idx = int(logits.argmax().item())
+                # Select action based on temperature
+                if self.temperature == 0:
+                    action_idx = int(logits.argmax().item())
+                else:
+                    probs = F.softmax(logits / self.temperature, dim=-1)
+                    action_idx = int(torch.multinomial(probs, 1).item())
 
             return action_idx
 
@@ -234,7 +253,7 @@ class Evaluator:
                 done = False
 
                 while not done:
-                    # Get action deterministically
+                    # Get action based on temperature
                     legal_mask = info["legal_actions"]
                     legal_mask_padded = self._pad_legal_mask(legal_mask)
                     obs_tensors = observation_to_tensors(obs, self.device)
@@ -249,8 +268,12 @@ class Evaluator:
                         )
                         logits[~legal_mask_tensor] = -float("inf")
 
-                        # Select best action
-                        action = int(logits.argmax().item())
+                        # Select action based on temperature
+                        if self.temperature == 0:
+                            action = int(logits.argmax().item())
+                        else:
+                            probs = F.softmax(logits / self.temperature, dim=-1)
+                            action = int(torch.multinomial(probs, 1).item())
 
                     obs, reward, terminated, truncated, info = env.step(action)
                     episode_reward += reward

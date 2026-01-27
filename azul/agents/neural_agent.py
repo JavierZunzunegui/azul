@@ -16,9 +16,9 @@ class NeuralAgent(BaseAgent):
     """
     Agent that uses a neural network for action selection.
 
-    Uses an actor-critic network (AzulNetwork) to select actions based on
-    learned policy. Supports both stochastic (sampling) and deterministic
-    (argmax) action selection.
+    Uses an actor-critic network (AzulNetwork) to select actions. Supports
+    both deterministic (argmax) and stochastic (sampling) action selection
+    controlled by a temperature parameter.
     """
 
     def __init__(
@@ -26,7 +26,7 @@ class NeuralAgent(BaseAgent):
         player_id: int,
         network: AzulNetwork,
         device: str = "cpu",
-        deterministic: bool = False,
+        temperature: float = 1.0,
     ):
         """
         Initialize NeuralAgent.
@@ -35,13 +35,14 @@ class NeuralAgent(BaseAgent):
             player_id: Player ID this agent is playing as
             network: AzulNetwork instance for action selection
             device: Device to run network on ("cpu" or "cuda")
-            deterministic: If True, always select highest probability action.
-                          If False, sample from action distribution.
+            temperature: Temperature for action selection. 0 = deterministic (argmax),
+                        >0 = stochastic sampling with softmax(logits/temperature).
+                        Higher values = more random, lower values = more greedy.
         """
         super().__init__(player_id)
         self.network = network.to(device)
         self.device = device
-        self.deterministic = deterministic
+        self.temperature = temperature
         self.obs_builder = ObservationBuilder()
 
     def select_action(self, state: GameState, legal_actions: List[Action]) -> Action:
@@ -75,12 +76,13 @@ class NeuralAgent(BaseAgent):
         masked_logits = action_logits.squeeze(0)  # Remove batch dimension
         masked_logits[~legal_mask] = -float("inf")
 
-        # Select action (deterministic or stochastic)
-        if self.deterministic:
+        # Select action based on temperature
+        if self.temperature == 0:
+            # Deterministic: pick highest probability action
             action_idx = int(masked_logits.argmax().item())
         else:
-            # Sample from distribution
-            probs = F.softmax(masked_logits, dim=-1)
+            # Stochastic: sample from temperature-scaled distribution
+            probs = F.softmax(masked_logits / self.temperature, dim=-1)
             action_idx = int(torch.multinomial(probs, 1).item())
 
         # Convert action index to Action object
@@ -197,14 +199,15 @@ class NeuralAgent(BaseAgent):
 
         return mask
 
-    def set_deterministic(self, deterministic: bool) -> None:
+    def set_temperature(self, temperature: float) -> None:
         """
-        Set whether action selection should be deterministic.
+        Set temperature for action selection.
 
         Args:
-            deterministic: If True, use argmax; if False, sample from distribution
+            temperature: Temperature value. 0 = deterministic (argmax),
+                        >0 = stochastic with softmax(logits/temperature)
         """
-        self.deterministic = deterministic
+        self.temperature = temperature
 
     def set_eval_mode(self) -> None:
         """Set network to evaluation mode (disables dropout, etc.)."""
