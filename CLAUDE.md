@@ -30,11 +30,8 @@ python scripts/play_game.py --record --games 100 --quiet
 ## Documentation
 
 - **[how-to.md](how-to.md)** - Complete setup instructions, usage examples, game recording, and database operations
-- **[docs/plan.md](docs/plan.md)** - Full implementation plan and project structure
 - **[docs/game-test-plan.md](docs/game-test-plan.md)** - Testing strategy
 - **[rules/EN-Azul-Rules.md](rules/EN-Azul-Rules.md)** - Official game rules
-- **TODO: [docs/architecture.md]** - Detailed architecture explanation (action system, state flow, wall patterns)
-- **TODO: [docs/agent-guide.md]** - How to implement new agents
 
 ## Key Architecture Concepts
 
@@ -48,10 +45,12 @@ python scripts/play_game.py --record --games 100 --quiet
 
 ## Module Structure
 
-- `azul/game/` - Core game logic (state, actions, player boards, scoring)
-- `azul/agents/` - Agent implementations (BaseAgent, RandomAgent, HumanAgent)
-- `azul/utils/` - Utilities (GameRecorder)
-- `azul/env/` - Placeholder for future Gymnasium environment
-- `azul/models/` - Placeholder for future RL models
-- `azul/training/` - Placeholder for future training loops
+- `azul/game/` - Core game logic (state, actions, player boards, bag, tiles, scoring, constants)
+- `azul/agents/` - Agent implementations (BaseAgent, RandomAgent, HumanAgent, NeuralAgent)
+- `azul/env/` - Gymnasium environment (AzulEnv, observation encoding, reward shaping, opponent pool, vectorized env)
+- `azul/models/` - Neural network architectures (SharedNetwork for policy+value)
+- `azul/training/` - RL training pipeline (Trainer, ExperienceBuffer, Evaluator, checkpoints)
+- `azul/tui/` - Terminal UI for interactive play (Textual app, widgets, colors)
+- `azul/utils/` - Utilities (GameRecorder, GameReplayer)
+- `scripts/` - CLI entry points (play_game, play_tui, replay_game, train_local, compare_checkpoints, inspect_tensorboard, visualize_network)
 - `tests/` - Test suite organized by module

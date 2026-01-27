@@ -47,7 +47,7 @@ class AzulNetwork(nn.Module):
         - Policy head (outputs 300 action logits)
         - Value head (outputs scalar state value)
 
-    Default: ~850K parameters
+    Default: ~1.6M parameters
     """
 
     def __init__(
