@@ -4,14 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import torch
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Static, Footer
 
 from azul.game.state import GameState
-from azul.game.constants import GamePhase
+from azul.game.constants import (
+    GamePhase, PATTERN_LINE_SIZES, WALL_SIZE, WALL_PATTERN,
+    FLOOR_PENALTIES, HORIZONTAL_LINE_BONUS, VERTICAL_LINE_BONUS, COLOR_SET_BONUS,
+)
 from azul.game.action import Action
+from azul.game.tile import TileColor
 from azul.agents.base_agent import BaseAgent
 from azul.agents.random_agent import RandomAgent
 from azul.agents.neural_agent import NeuralAgent
@@ -349,6 +354,15 @@ class AzulTUIApp(App):
         self.scores_before_action = [
             board.score for board in self.game_state.player_boards
         ]
+        # Save board snapshots for detailed scoring breakdown
+        self.board_snapshots = [
+            {
+                "wall": board.wall.copy(),
+                "pattern_lines": list(board.pattern_lines),
+                "floor_line": list(board.floor_line),
+            }
+            for board in self.game_state.player_boards
+        ]
         self.game_state.apply_action(action)
         self.turn_count += 1
 
@@ -393,22 +407,128 @@ class AzulTUIApp(App):
         self.game_log.add_message(msg)
 
     def _log_round_scores(self, round_number: int) -> None:
-        """Log score changes at end of round."""
+        """Log detailed score breakdown at end of round."""
         if self.game_state is None or self.game_log is None:
             return
+
+        is_game_over = self.game_state.phase == GamePhase.GAME_OVER
 
         self.game_log.add_message("")
         self.game_log.add_message(f"[dim]Scoring for round {round_number}:[/]")
 
         for i, board in enumerate(self.game_state.player_boards):
-            score_before = self.scores_before_action[i] if i < len(self.scores_before_action) else 0
-            score_change = board.score - score_before
-            sign = "+" if score_change >= 0 else ""
+            snapshot = self.board_snapshots[i]
             is_human = i in self.human_players
             player_label = "You" if is_human else f"P{i}"
+
+            # Compute per-tile placement points by replaying wall tiling
+            tile_points = self._compute_tile_points(snapshot)
+            # Floor penalty
+            floor_len = len(snapshot["floor_line"])
+            penalty = sum(abs(FLOOR_PENALTIES[j]) for j in range(min(floor_len, len(FLOOR_PENALTIES))))
+
+            # Build the message
+            parts = []
+            if tile_points:
+                parts.append("+".join(str(p) for p in tile_points))
+            else:
+                parts.append("0")
+            if penalty > 0:
+                parts.append(f"floor=-{penalty}")
+
+            # End-game bonuses (on final round)
+            if is_game_over:
+                row_bonus, col_bonus, color_bonus = self._compute_endgame_breakdown(board)
+                if row_bonus > 0:
+                    parts.append(f"rows=+{row_bonus}")
+                if col_bonus > 0:
+                    parts.append(f"cols=+{col_bonus}")
+                if color_bonus > 0:
+                    parts.append(f"colors=+{color_bonus}")
+
+            score_before = self.scores_before_action[i] if i < len(self.scores_before_action) else 0
+            net = board.score - score_before
+            sign = "+" if net >= 0 else ""
+            detail = ", ".join(parts)
             self.game_log.add_message(
-                f"  {player_label}: {sign}{score_change} pts ({board.score})"
+                f"  {player_label}: {sign}{net} pts ({detail}) → {board.score}"
             )
+
+    def _compute_tile_points(self, snapshot: dict) -> list[int]:
+        """Replay wall tiling on a snapshot to get per-tile point values."""
+        wall = snapshot["wall"].copy()
+        points_list: list[int] = []
+        for line_idx in range(WALL_SIZE):
+            pl = snapshot["pattern_lines"][line_idx]
+            if pl is None:
+                continue
+            color, count = pl
+            if count < PATTERN_LINE_SIZES[line_idx]:
+                continue
+            # Find wall column for this color
+            row = line_idx
+            col = -1
+            for c in range(WALL_SIZE):
+                if WALL_PATTERN[row][c] == color:
+                    col = c
+                    break
+            if col < 0:
+                continue
+            wall[row, col] = True
+            # Score using same logic as PlayerBoard._score_tile_placement
+            h = self._count_connected(wall, row, col, horizontal=True)
+            v = self._count_connected(wall, row, col, horizontal=False)
+            if h == 1 and v == 1:
+                pts = 1
+            elif h > 1 and v > 1:
+                pts = h + v
+            else:
+                pts = max(h, v)
+            points_list.append(pts)
+        return points_list
+
+    @staticmethod
+    def _count_connected(wall: np.ndarray, row: int, col: int, horizontal: bool) -> int:
+        count = 1
+        if horizontal:
+            c = col - 1
+            while c >= 0 and wall[row, c]:
+                count += 1
+                c -= 1
+            c = col + 1
+            while c < WALL_SIZE and wall[row, c]:
+                count += 1
+                c += 1
+        else:
+            r = row - 1
+            while r >= 0 and wall[r, col]:
+                count += 1
+                r -= 1
+            r = row + 1
+            while r < WALL_SIZE and wall[r, col]:
+                count += 1
+                r += 1
+        return count
+
+    @staticmethod
+    def _compute_endgame_breakdown(board) -> tuple[int, int, int]:
+        """Return (row_bonus, col_bonus, color_bonus) for end-game."""
+        row_bonus = sum(
+            HORIZONTAL_LINE_BONUS for r in range(WALL_SIZE) if all(board.wall[r, :])
+        )
+        col_bonus = sum(
+            VERTICAL_LINE_BONUS for c in range(WALL_SIZE) if all(board.wall[:, c])
+        )
+        color_bonus = 0
+        for color in TileColor.get_tile_colors():
+            count = 0
+            for r in range(WALL_SIZE):
+                for c in range(WALL_SIZE):
+                    if board.wall[r, c] and WALL_PATTERN[r][c] == color:
+                        count += 1
+            if count == 5:
+                color_bonus += COLOR_SET_BONUS
+        return row_bonus, col_bonus, color_bonus
 
     def _log_winner(self) -> None:
         """Log the winner(s) at end of game."""
