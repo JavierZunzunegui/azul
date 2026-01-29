@@ -31,6 +31,12 @@ The choice of Azul in particular is quite arbitrary, though some requirements we
 
 *NOTE: the model is in `checkpoints/checkpoint_000800.pt`. It is several MB. My history of games against it is also saved in `data/games.db` (sqlite).*
 
+## Play it!
+
+`python scripts/play_tui.py --human 0 --players 2 --checkpoint checkpoints/checkpoint_000800.pt`
+
+https://github.com/user-attachments/assets/aa2f3589-0f25-40fe-81e5-a3400d436afc
+
 ## Quick Links
 
 - **[Developer Guide](how-to.md)** - Setup instructions and usage examples
