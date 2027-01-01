@@ -2,9 +2,10 @@
 
 ## Overview
 
-Implement the complete training infrastructure (Section 5 from docs/plan.md) using PPO (Proximal Policy Optimization) algorithm with self-play opponents. This will enable training the existing AzulNetwork (320K params, actor-critic architecture) to play Azul competitively.
+Implement the complete training infrastructure (Section 5 from docs/plan.md) using PPO (Proximal Policy Optimization) algorithm with self-play opponents.
+This will enable training the existing AzulNetwork (320K params, actor-critic architecture) to play Azul competitively.
 
-**Network Architecture**: See [azul_network_architecture.png](azul_network_architecture.png) for a visual diagram of the AzulNetwork structure showing all encoder branches, the shared trunk, and policy/value heads.
+**Network Architecture**: Run [`scripts/visualize_network.py`](../scripts/visualize_network.py) to generate a visual diagram of the AzulNetwork structure showing all encoder branches, the shared trunk, and policy/value heads.
 
 ## User Requirements (Confirmed)
 
@@ -18,7 +19,7 @@ Implement the complete training infrastructure (Section 5 from docs/plan.md) usi
 
 The training system consists of 5 components:
 
-```
+```text
 PPOTrainer (main orchestrator)
 ├── ExperienceBuffer (stores trajectories, computes GAE)
 ├── CheckpointManager (save/load checkpoints)
@@ -33,10 +34,12 @@ PPOTrainer (main orchestrator)
 **Purpose**: Store trajectory data for one PPO iteration and compute advantages.
 
 **Key Classes**:
+
 - `Experience`: Dataclass storing (obs, action, log_prob, value, reward, done, legal_mask)
 - `ExperienceBuffer`: Stores experiences, computes GAE, yields batches
 
 **Key Methods**:
+
 - `add(exp)`: Add single experience
 - `compute_returns_and_advantages(last_value, gamma=0.99, gae_lambda=0.95)`: Compute GAE
   - Implements: δ_t = r_t + γ*V(s_{t+1}) - V(s_t), A_t = Σ(γλ)^l * δ_{t+l}
@@ -46,6 +49,7 @@ PPOTrainer (main orchestrator)
 - `clear()`: Clear for next iteration
 
 **Design Notes**:
+
 - Store numpy arrays, convert to tensors on-demand
 - Dict observations preserved until batch time
 - ~2048 steps × 2KB = 4MB per iteration (minimal memory)
@@ -55,17 +59,19 @@ PPOTrainer (main orchestrator)
 **Purpose**: Main PPO training loop with self-play.
 
 **Key Classes**:
+
 - `PPOConfig`: Dataclass with all hyperparameters (learning_rate, gamma, clip_epsilon, etc.)
 - `PPOTrainer`: Orchestrates training
 
 **Key Methods**:
+
 - `__init__`: Initialize network, optimizer, env with SelfPlayOpponent, opponent_network (clone)
 - `train()`: Main loop - collect → compute advantages → train → evaluate → checkpoint
 - `_collect_trajectories()`: Play games using current policy, store in buffer
   - Returns metrics: mean_episode_reward, win_rate, episode_length
 - `_train_epochs()`: Train for K epochs (default 4) on collected data
-  - PPO loss: policy_loss + value_loss_coef * value_loss + entropy_coef * entropy_loss
-  - Policy loss: -min(ratio * adv, clip(ratio, 1±ε) * adv)
+  - PPO loss: `policy_loss + value_loss_coef * value_loss + entropy_coef * entropy_loss`
+  - Policy loss: `-min(ratio * adv, clip(ratio, 1±ε) * adv)`
   - Value loss: MSE(values, returns)
   - Gradient clipping: max_grad_norm=0.5
   - Returns metrics: policy_loss, value_loss, entropy, clip_fraction
@@ -73,6 +79,7 @@ PPOTrainer (main orchestrator)
 - `_create_env()`: Create AzulEnv with SelfPlayOpponent using opponent_network
 
 **Self-Play Implementation**:
+
 ```python
 def policy_fn(state, legal_mask):
     obs = obs_builder.build(state, hero_player)
@@ -89,6 +96,7 @@ env = AzulEnv(..., opponent_policy=opponent)
 ```
 
 **Default Hyperparameters**:
+
 ```python
 learning_rate = 3e-4
 gamma = 0.99                    # Discount factor
@@ -108,6 +116,7 @@ opponent_update_freq = 100      # Update opponent every N iters
 **Purpose**: Save/load training checkpoints with auto-cleanup.
 
 **Key Methods**:
+
 - `save_checkpoint(iteration, network, optimizer, config, metrics)`:
   - Save to `checkpoints/checkpoint_{iteration:06d}.pt`
   - Checkpoint dict: network_state_dict, optimizer_state_dict, config, metrics, timestamp
@@ -120,6 +129,7 @@ opponent_update_freq = 100      # Update opponent every N iters
 **Purpose**: Evaluate agent performance vs baselines.
 
 **Key Methods**:
+
 - `evaluate(network, num_episodes=20)`: Run evaluation, return metrics
   - Evaluates vs RandomOpponent
   - Evaluates vs self (all players use same network)
@@ -133,6 +143,7 @@ opponent_update_freq = 100      # Update opponent every N iters
 **Purpose**: CLI entry point for training.
 
 **Key Features**:
+
 - Comprehensive CLI arguments (--iterations, --lr, --batch-size, --players, --resume, etc.)
 - Auto-detect CUDA: `device = "cuda" if torch.cuda.is_available() else "cpu"`
 - Create components: network, config, trainer, checkpoint_manager, evaluator
@@ -141,6 +152,7 @@ opponent_update_freq = 100      # Update opponent every N iters
 - Print training summary before starting
 
 **Example Usage**:
+
 ```bash
 # Start training
 python scripts/train_local.py --players 2 --iterations 10000
@@ -174,7 +186,7 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 
 4. **PPOTrainer**
    - Implement PPOConfig dataclass
-   - Implement __init__ and component creation
+   - Implement `__init__` and component creation
    - Implement _create_env with SelfPlayOpponent
    - Implement _collect_trajectories
    - Implement _train_epochs with PPO loss
@@ -199,6 +211,7 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 ## Critical Files
 
 **New Files to Create**:
+
 1. `azul/training/__init__.py` - Package init (exports)
 2. `azul/training/experience_buffer.py` - Experience storage and GAE
 3. `azul/training/trainer.py` - PPO trainer
@@ -207,6 +220,7 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 6. `scripts/train_local.py` - Training entry point
 
 **Existing Files Referenced** (no changes needed):
+
 - `azul/models/shared_network.py` - AzulNetwork (actor-critic, 320K params)
 - `azul/agents/neural_agent.py` - NeuralAgent with select_action_with_values()
 - `azul/env/azul_env.py` - Gymnasium environment
@@ -218,25 +232,30 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 ## Key Integration Points
 
 ### 1. Network Interface
+
 - Use `network(obs_dict)` → returns (logits, value)
 - Input: Dict of tensors with batch dimension
 - Output: logits (batch, 300), value (batch, 1)
 
 ### 2. NeuralAgent for Training
+
 - Use `select_action_with_values()` → returns (action, masked_logits, value)
 - Keeps gradients enabled (not used in trainer, but available)
 - For training, manually forward through network instead
 
 ### 3. SelfPlayOpponent
+
 - Takes `policy_fn: Callable[[GameState, np.ndarray], int]`
 - Policy function uses opponent_network (lagged copy)
 - Update opponent every 100 iterations via `load_state_dict()`
 
 ### 4. ObservationBuilder
+
 - Use `obs_builder.build(state, player_id)` → dict of numpy arrays
 - Convert to tensors: `{k: torch.from_numpy(v).unsqueeze(0).to(device) for k, v in obs.items()}`
 
 ### 5. AzulEnv
+
 - `env.reset()` → (obs, info) where info['legal_actions'] is boolean mask
 - `env.step(action_idx)` → (obs, reward, terminated, truncated, info)
 - Automatically handles opponent turns
@@ -245,12 +264,14 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 ## Metrics Tracked
 
 **Collection Metrics** (every iteration):
+
 - `collect/mean_episode_reward`: Average episode reward
 - `collect/mean_episode_length`: Average turns per game
 - `collect/win_rate`: Win rate during training (vs lagged self)
 - `collect/episodes`: Number of episodes completed
 
 **Training Metrics** (every iteration):
+
 - `train/policy_loss`: PPO policy loss
 - `train/value_loss`: Value function loss
 - `train/entropy`: Policy entropy (exploration measure)
@@ -258,6 +279,7 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 - `train/learning_rate`: Current LR
 
 **Evaluation Metrics** (every 50 iterations):
+
 - `eval/win_rate_vs_random`: Win rate vs random opponent
 - `eval/mean_reward_vs_random`: Average reward vs random
 - `eval/mean_score_vs_random`: Average final score vs random
@@ -266,6 +288,7 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 - `eval/mean_score_vs_self`: Average score in self-play
 
 **Progress Metrics**:
+
 - `iteration`: Current iteration number
 - `total_steps`: Total environment steps taken
 
@@ -274,14 +297,17 @@ python scripts/train_local.py --lr 1e-4 --batch-size 512 --clip-epsilon 0.15
 After implementation, verify end-to-end:
 
 1. **Smoke Test** (10 iterations):
+
    ```bash
    python scripts/train_local.py --iterations 10 --steps-per-iter 512 --batch-size 64
    ```
+
    - Should complete without errors
    - Should print metrics each iteration
    - Should create checkpoints/
 
 2. **Checkpoint Resume Test**:
+
    ```bash
    # Train for 5 iterations
    python scripts/train_local.py --iterations 5
@@ -289,6 +315,7 @@ After implementation, verify end-to-end:
    # Resume and train 5 more
    python scripts/train_local.py --iterations 10 --resume checkpoints/checkpoint_000005.pt
    ```
+
    - Should load checkpoint and continue from iteration 5
    - Should reach iteration 10
 
@@ -303,25 +330,30 @@ After implementation, verify end-to-end:
    - Peak memory: ~500MB for network + buffer
 
 5. **Longer Training** (100 iterations):
+
    ```bash
    python scripts/train_local.py --iterations 100 --players 2
    ```
+
    - Should see policy/value losses decrease
    - Should see win rate vs random increase above 0.5
 
 ## Expected Behavior
 
 **Initial Training (iterations 0-100)**:
+
 - Win rate vs random: ~0.5 → 0.6-0.7
 - Policy loss: decreases from ~1.0 to ~0.3-0.5
 - Value loss: decreases from high variance to stable
 - Entropy: gradually decreases (more deterministic policy)
 
 **Mid Training (iterations 100-1000)**:
+
 - Win rate vs random: 0.7 → 0.8-0.9
 - Policy should learn basic strategies (avoid floor, complete lines)
 
 **Full Training (iterations 1000-10000)**:
+
 - Win rate vs random: 0.9+
 - Policy should show strategic tile selection
 - May plateau around 90-95% (random occasionally gets lucky)

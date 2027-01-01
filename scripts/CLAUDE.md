@@ -6,25 +6,30 @@ Scripts for playing, training, and analyzing Azul games.
 
 ### play_game.py
 
-Play Azul games with configurable agents (random, human, or neural network). Supports `--help`.
+Play Azul games with configurable agents (random, human, or neural network).
+Supports `--help`.
 
 ### play_tui.py
 
-Terminal UI for playing Azul interactively. Supports `--help`.
+Terminal UI for playing Azul interactively.
+Supports `--help`.
 
 ### replay_game.py
 
-Replay and validate a recorded game from the database. Supports `--help`.
+Replay and validate a recorded game from the database.
+Supports `--help`.
 
 Required: `--game-id`
 
 ### train_local.py
 
-Train the Azul RL agent using PPO with self-play. Supports `--help`.
+Train the Azul RL agent using PPO with self-play.
+Supports `--help`.
 
 ### compare_checkpoints.py
 
-Compare neural network checkpoints through round-robin tournament play. Supports `--help`.
+Compare neural network checkpoints through round-robin tournament play.
+Supports `--help`.
 
 Required: `--checkpoints`, `--episodes`
 
