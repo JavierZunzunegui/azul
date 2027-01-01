@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Implementation of the Azul board game in Python with reinforcement learning AI capabilities. The project includes a complete game engine, agent framework, and SQLite-based game recording system for collecting training data.
+Implementation of the Azul board game in Python with reinforcement learning AI capabilities.
+The project includes a complete game engine, agent framework, and SQLite-based game recording system for collecting training data.
 
 ## Essential Commands
 
@@ -35,11 +36,14 @@ python scripts/play_game.py --record --games 100 --quiet
 
 ## Key Architecture Concepts
 
-**Action System:** Actions are enumerated as discrete indices via `ActionRegistry` for RL compatibility. Format: `(source_id, color, target_line)`. Use `Action.from_index()` and `Action.to_index()` for conversions.
+**Action System:** Actions are enumerated as discrete indices via `ActionRegistry` for RL compatibility.
+Format: `(source_id, color, target_line)`.
+Use `Action.from_index()` and `Action.to_index()` for conversions.
 
 **Game Flow:** State machine with phases: `FACTORY_OFFER` (player turns) → `WALL_TILING` (scoring) → repeat until `GAME_OVER`.
 
-**Wall Pattern:** Fixed 5×5 Latin square pattern in `constants.WALL_PATTERN`. Each color appears exactly once per row/column.
+**Wall Pattern:** Fixed 5×5 Latin square pattern in `constants.WALL_PATTERN`.
+Each color appears exactly once per row/column.
 
 **Recording:** `GameRecorder` saves games to SQLite (`data/games.db`) with turn-by-turn action indices and legal action masks for RL training.
 

@@ -3,9 +3,12 @@ allowed-tools: Bash(ls:*), Bash(python scripts/inspect_tensorboard.py:*)
 description: Analyze metrics from recent training runs
 ---
 
+# Analyze Training
+
 ## Context
 
 Available training runs:
+
 !`ls -al runs/`
 
 ## Your task
@@ -19,11 +22,13 @@ Analyze the TensorBoard metrics from the two most recent training runs.
 ### Metrics Assessment
 
 For each metric, classify as:
+
 - **Healthy**: Improving or stable in expected range
 - **Warning**: Trending in concerning direction
 - **Critical**: Requires immediate attention
 
 Key metrics to evaluate:
+
 - `collect/win_rate`: Should be ~50% or above in self-play
 - `collect/mean_episode_reward`: Should be positive/improving
 - `train/entropy`: Should be stable (0.8-1.5 range typical)
@@ -37,6 +42,7 @@ Key metrics to evaluate:
 ### Report Format
 
 Provide:
+
 1. **Summary table** comparing key metrics between the two runs
 2. **Healthy signs**: List metrics showing good learning
 3. **Concerns**: List metrics showing warning signs
@@ -48,6 +54,7 @@ Provide:
    - Any other relevant flags
 
 Example recommendation format:
+
 ```bash
 python scripts/train_local.py --iterations XXXX --resume checkpoints/checkpoint_XXXXXX.pt --lr X.Xe-X --entropy-coef X.XXX
 ```

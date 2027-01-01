@@ -4,11 +4,14 @@ Implementation of the Azul board game in Python, with training of an AI for the 
 
 ## Why?
 
-This is purely a personal learning project for me. The motivation is to gain experience on:
+This is purely a personal learning project for me.
+The motivation is to gain experience on:
+
 1) Vibe-coding the project without any manual coding
 2) Hands on experience training a small NN with self-play RL
 
 The choice of Azul in particular is quite arbitrary, though some requirements were:
+
 - simple game with limited range of choices (azul has max 300)
 - relatively short game (azul averages ~28 turns per player in the 2-player game)
 - has a random component, but limited (azul has ~5 random events per game, when the factories are reset)
@@ -29,22 +32,27 @@ The choice of Azul in particular is quite arbitrary, though some requirements we
       - Overall, player 0 appears to have a small advantage over player 1 (~52% win rate of model vs itself)
       - The network is small, forward propagation during game time is near instantaneous
 
-*NOTE: the model is in `checkpoints/checkpoint_000800.pt`. It is several MB. My history of games against it is also saved in `data/games.db` (sqlite).*
+*NOTE: the model is in `checkpoints/checkpoint_000800.pt`.
+It is several MB.
+My history of games against it is also saved in `data/games.db` (sqlite).*
 
-## Play it!
+## Play it
 
 `python scripts/play_tui.py --human 0 --players 2 --checkpoint checkpoints/checkpoint_000800.pt`
 
+<!-- GitHub embeds the video player for a bare URL -->
+<!-- rumdl-disable-next-line MD034 -->
 https://github.com/user-attachments/assets/aa2f3589-0f25-40fe-81e5-a3400d436afc
 
 ## Quick Links
 
 - **[Developer Guide](how-to.md)** - Setup instructions and usage examples
-- **[NN implementation](docs/training.md)** - The techniques and implementation of the NN. Slightly outdated 
+- **[NN implementation](docs/training.md)** - The techniques and implementation of the NN.
+  Slightly outdated
 
 ## Project Structure
 
-```
+```text
 - `azul/game/` - Core game logic (state, actions, player boards, bag, tiles, scoring, constants)
 - `azul/agents/` - Agent implementations (BaseAgent, RandomAgent, HumanAgent, NeuralAgent)
 - `azul/env/` - Gymnasium environment (AzulEnv, observation encoding, reward shaping, opponent pool, vectorized env)
@@ -58,7 +66,8 @@ https://github.com/user-attachments/assets/aa2f3589-0f25-40fe-81e5-a3400d436afc
 
 ## Game Rules
 
-The game follows standard Azul rules. See [rules markdown](rules/EN-Azul-Rules.md) for complete documentation.
+The game follows standard Azul rules.
+See [rules markdown](rules/EN-Azul-Rules.md) for complete documentation.
 
 ## License
 

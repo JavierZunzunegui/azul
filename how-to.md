@@ -87,10 +87,12 @@ The database is automatically created at `data/games.db` (gitignored).
 ### Database Structure
 
 **Tables:**
+
 - `games`: Game metadata (num_players, seed, winners, final_scores, timestamps)
 - `turns`: Turn-by-turn data (state, action_index, legal_mask, player_id, agent_type)
 
 **Recorded Data Per Turn:**
+
 - Action taken (as discrete index)
 - Legal action mask (binary array of valid actions)
 - Player ID and agent type
@@ -253,12 +255,14 @@ python scripts/replay_game.py --game-id 1 --db path/to/games.db
 ```
 
 **Exit codes:**
+
 - `0`: Success (all validations passed)
 - `1`: Validation failed (inconsistencies found)
 - `2`: Game not found
 - `3`: Database error
 
 **What gets validated:**
+
 - Factory tiles match recorded setup at each round start
 - Legal actions match recorded mask at each turn
 - Final scores and winners match recorded values
@@ -320,6 +324,7 @@ python scripts/train_local.py --help
 ```
 
 **Key options:**
+
 - `--iterations N`: Number of training iterations
 - `--lr RATE`: Learning rate (default: 0.0003)
 - `--batch-size N`: Batch size (default: 256)
@@ -328,6 +333,7 @@ python scripts/train_local.py --help
 - `--resume PATH`: Resume from a checkpoint
 
 **Checkpoints:**
+
 - Saved every 100 iterations to `checkpoints/checkpoint_NNNNNN.pt`
 - Last 5 checkpoints are kept (older ones auto-deleted)
 - Ctrl+C saves a checkpoint before exiting
@@ -363,6 +369,7 @@ python scripts/inspect_tensorboard.py
 | Evaluation | `eval/win_rate_vs_self` | Win rate in self-play eval |
 
 **Diagnostic tips:**
+
 - `explained_variance` should increase toward 1.0 as training progresses
 - `kl_divergence` spikes indicate unstable updates (consider lowering learning rate)
 - `entropy` dropping too fast suggests premature convergence
@@ -389,6 +396,7 @@ python scripts/play_game.py --checkpoint checkpoints/checkpoint_000100.pt --temp
 ```
 
 The AI uses temperature-controlled action selection:
+
 - `--temperature 0` = deterministic (argmax, always picks highest probability action)
 - `--temperature 1.0` = standard stochastic sampling (default)
 - `--temperature >1` = more random/exploratory play
